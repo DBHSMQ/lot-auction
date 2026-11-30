@@ -26,12 +26,14 @@ def _leaf(client, slug="knigi"):
 
 def test_seed_keeps_auction_and_adds_listings(client):
     snap = _reset(client)
-    assert [row["email"] for row in snap["users"]] == [
+    emails = [row["email"] for row in snap["users"]]
+    assert emails[:4] == [
         "admin@test.local",
         "user1@test.local",
         "user2@test.local",
         "blocked@test.local",
     ]
+    assert emails[4:] == [f"seller{i}@test.local" for i in range(1, 9)]
     assert len(snap["lots"]) == 16
     assert snap["lots"][0]["title"] == "Зенит-Е с объективом"
     assert len(LISTINGS) >= 30
@@ -257,6 +259,39 @@ def test_listing_crud_status_and_photos(client):
     mine = client.get("/my/listings")
     assert 'data-page="my-listings"' in mine.text
     assert "Атлас железных дорог" in mine.text
+
+
+def test_seller_sees_and_edits_own_items(client):
+    _reset(client)
+    _login(client, "seller1@test.local")
+    headers = auth_headers(client)
+    listings = client.get("/api/users/me/listings").json()["items"]
+    titles = {row["title"] for row in listings}
+    assert "Hyundai Solaris 2016, пробег 98 тысяч" in titles
+    assert "Мотоцикл Honda CB 400" in titles
+    assert "Toyota Camry 2018, белый седан" not in titles
+    page = client.get("/my/listings")
+    assert 'data-page="my-listings"' in page.text
+    assert "Hyundai Solaris" in page.text
+    lots = client.get("/api/users/me/lots").json()["items"]
+    assert [row["title"] for row in lots] == ["Горный велосипед Trail 29"]
+    assert "Trail 29" in client.get("/my/lots").text
+    solaris = next(row for row in listings if "Solaris" in row["title"])
+    edited = client.patch(
+        f"/api/listings/{solaris['id']}",
+        headers=headers,
+        json={"city": "Казань"},
+    )
+    assert edited.status_code == 200
+    assert edited.json()["is_mine"] is True
+    client.post("/api/auth/logout", headers=headers)
+    _login(client, "seller6@test.local")
+    headers = auth_headers(client)
+    own_lots = client.get("/api/users/me/lots").json()["items"]
+    vase = next(row for row in own_lots if row["title"].startswith("Керамическая ваза"))
+    removed = client.delete(f"/api/lots/{vase['id']}", headers=headers)
+    assert removed.status_code == 200
+    assert client.get(f"/api/lots/{vase['id']}").status_code == 404
 
 
 def test_favorites_and_seller_contact(client):

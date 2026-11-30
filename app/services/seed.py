@@ -26,7 +26,74 @@ USERS = (
     ("user1@test.local", "User12345", "Анна Ковалёва", "user", False),
     ("user2@test.local", "User12345", "Борис Левин", "user", False),
     ("blocked@test.local", "User12345", "Глеб Морозов", "user", True),
+    ("seller1@test.local", "User12345", "Виктор Орлов", "user", False),
+    ("seller2@test.local", "User12345", "Марина Соколова", "user", False),
+    ("seller3@test.local", "User12345", "Павел Чернов", "user", False),
+    ("seller4@test.local", "User12345", "Ольга Белова", "user", False),
+    ("seller5@test.local", "User12345", "Игорь Сафонов", "user", False),
+    ("seller6@test.local", "User12345", "Елена Крылова", "user", False),
+    ("seller7@test.local", "User12345", "Сергей Волков", "user", False),
+    ("seller8@test.local", "User12345", "Наталья Ершова", "user", False),
 )
+
+# Индекс в USERS: 1 Анна, 2 Борис, 4–11 seller1–seller8.
+# Ставки и избранное сида не должны попадать на собственный лот или объявление.
+LOT_OWNERS = {
+    1: 1,
+    2: 6,
+    3: 9,
+    4: 4,
+    5: 8,
+    6: 1,
+    7: 9,
+    8: 6,
+    9: 8,
+    10: 7,
+    11: 9,
+    12: 6,
+    13: 2,
+    14: 2,
+    15: 2,
+    16: 1,
+}
+LISTING_OWNERS = {
+    1: 1,
+    2: 4,
+    3: 4,
+    4: 4,
+    5: 4,
+    6: 5,
+    7: 5,
+    8: 5,
+    9: 5,
+    10: 6,
+    11: 6,
+    12: 2,
+    13: 6,
+    14: 6,
+    15: 1,
+    16: 7,
+    17: 2,
+    18: 7,
+    19: 8,
+    20: 8,
+    21: 1,
+    22: 8,
+    23: 9,
+    24: 9,
+    25: 9,
+    26: 9,
+    27: 9,
+    28: 10,
+    29: 10,
+    30: 2,
+    31: 10,
+    32: 11,
+    33: 11,
+    34: 11,
+    35: 11,
+    36: 11,
+}
 
 CATEGORIES = (
     "Электроника",
@@ -292,7 +359,8 @@ def seed(db: Session) -> None:
     db.flush()
     lots: list[Lot] = []
     for index, row in enumerate(LOTS, start=1):
-        title, owner_index, category_index, start, step, hours, ends_in, status, description = row
+        title, _owner_index, category_index, start, step, hours, ends_in, status, description = row
+        owner_index = LOT_OWNERS[index]
         price = start
         count = 0
         for lot_no, _user_index, amount in BIDS:
@@ -386,7 +454,8 @@ def seed(db: Session) -> None:
             categories_by_slug[child.slug] = child
     listings: list[Listing] = []
     for index, row in enumerate(LISTINGS, start=1):
-        title, description, owner_index, category_slug, price, city, condition, status, _photo = row
+        title, description, _owner_index, category_slug, price, city, condition, status, _photo = row
+        owner_index = LISTING_OWNERS[index]
         created = moment - timedelta(minutes=(len(LISTINGS) + 1 - index))
         listing = Listing(
             owner_id=users[owner_index].id,

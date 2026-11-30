@@ -297,12 +297,14 @@ def test_seed_catalog_and_admin(client, db):
     reset = client.post("/api/testing/reset")
     assert reset.status_code == 200
     snap = client.get("/api/testing/snapshot").json()
-    assert [row["email"] for row in snap["users"]] == [
+    emails = [row["email"] for row in snap["users"]]
+    assert emails[:4] == [
         "admin@test.local",
         "user1@test.local",
         "user2@test.local",
         "blocked@test.local",
     ]
+    assert emails[4:] == [f"seller{i}@test.local" for i in range(1, 9)]
     assert snap["users"][0]["id"] == 1
     assert len(snap["lots"]) == 16
     assert snap["lots"][0]["title"] == "Зенит-Е с объективом"
