@@ -130,6 +130,36 @@ def test_message_access_send_and_validation(client, db):
     assert all(row["text"] != "Не должно отправиться" for row in final.json()["items"])
 
 
+def test_admin_header_is_compact(client):
+    _reset(client)
+    _login(client, "admin@test.local", "Admin12345")
+    page = client.get("/").text
+    for testid in (
+        "nav-listings",
+        "nav-auction",
+        "nav-messages",
+        "nav-rules",
+        "nav-post-menu",
+        "nav-create-listing",
+        "nav-create-lot",
+        "nav-user-menu",
+        "nav-user-menu-toggle",
+        "nav-profile",
+        "nav-my-listings",
+        "nav-my-lots",
+        "nav-my-bids",
+        "nav-favorites",
+        "nav-watchlist",
+        "nav-admin",
+        "nav-logout",
+        "nav-user",
+        "unread-badge",
+    ):
+        assert f'data-testid="{testid}"' in page
+    assert 'aria-expanded="false"' in page
+    assert "Администратор" in page
+
+
 def test_openapi_lists_message_routes(client):
     spec = client.get("/openapi.json").json()
     paths = spec["paths"]

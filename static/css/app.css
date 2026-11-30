@@ -45,33 +45,37 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .bar {
   display: flex;
   align-items: center;
-  gap: 0.8rem;
+  flex-wrap: nowrap;
+  gap: 0.75rem;
   background: transparent;
   padding: 0.2rem 0 0.4rem;
 }
 .logo { display: flex; align-items: center; flex: 0 0 auto; line-height: 0; }
-.logo img { height: 52px; width: auto; max-width: 42vw; }
+.logo img { height: 44px; width: auto; }
 .nav {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 0.45rem 0.55rem;
-  margin-left: auto;
-  order: 1;
+  gap: 0.35rem;
+  min-width: 0;
 }
-.nav a, .nav button {
+.nav-primary, .nav-end { display: flex; align-items: center; flex-wrap: nowrap; gap: 0.15rem; }
+.nav-end { margin-left: auto; gap: 0.45rem; }
+.nav a, .nav button, .nav summary {
   background: transparent;
   border: 0;
-  padding: 0.45rem 0.85rem;
+  padding: 0.4rem 0.7rem;
   border-radius: 999px;
   cursor: pointer;
   color: var(--navy);
-  font-weight: 600;
+  font-weight: 650;
   box-shadow: none;
+  white-space: nowrap;
 }
-.nav a:hover, .nav button:hover { background: rgba(255, 255, 255, 0.8); }
+.nav a:hover, .nav button:hover, .nav summary:hover { background: rgba(255, 255, 255, 0.8); }
 .nav a.is-active { background: var(--mint); }
-.nav form { margin: 0; display: inline-flex; }
+.nav form { margin: 0; display: block; }
 .nav-toggle {
   display: none;
   margin-left: auto;
@@ -83,6 +87,39 @@ button, input, select, textarea { font: inherit; color: inherit; }
   box-shadow: var(--shadow-soft);
   cursor: pointer;
 }
+.header-menu { position: relative; }
+.header-menu summary { list-style: none; display: inline-flex; align-items: center; gap: 0.4rem; }
+.header-menu summary::-webkit-details-marker { display: none; }
+.nav summary.header-cta { background: var(--gold); color: var(--navy); padding: 0.45rem 0.9rem; box-shadow: 0 6px 14px rgba(224, 170, 48, 0.28); }
+.nav summary.header-cta:hover { background: var(--gold-deep); }
+.nav summary.user-toggle { background: white; box-shadow: var(--shadow-soft); }
+.avatar {
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  background: var(--navy);
+  color: white;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+.user-name { max-width: 8.5rem; overflow: hidden; text-overflow: ellipsis; }
+.menu-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.45rem);
+  z-index: 30;
+  min-width: 220px;
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.4rem;
+  background: white;
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+.menu-panel a, .menu-panel button { width: 100%; text-align: left; justify-content: flex-start; }
+.register-link { background: white; box-shadow: var(--shadow-soft); }
 .cta, .search-go, main button[type="submit"], .button {
   display: inline-flex;
   align-items: center;
@@ -460,21 +497,33 @@ form button[type="submit"][data-saving="true"] { opacity: 0.7; }
   .category-grid { grid-template-columns: repeat(4, 1fr); }
   .lot-layout { grid-template-columns: 1fr; }
 }
-@media (max-width: 760px) {
-  .logo img { height: 44px; }
-  .nav-toggle { display: inline-flex; order: 2; margin-left: 0.4rem; }
-  .header-cta { order: 1; margin-left: auto; }
+@media (max-width: 1023px) {
+  .logo img { height: 40px; }
+  .nav-toggle { display: inline-flex; }
+  .bar { flex-wrap: wrap; }
   .nav {
     display: none;
+    flex: 1 1 100%;
+    flex-direction: column;
+    align-items: stretch;
     width: 100%;
-    order: 4;
     background: white;
     border-radius: 20px;
     padding: 0.7rem;
     box-shadow: var(--shadow);
   }
   .nav.is-open { display: flex; }
-  .bar { flex-wrap: wrap; }
+  .nav-primary, .nav-end { flex-direction: column; align-items: stretch; margin-left: 0; }
+  .nav.is-open .menu-panel {
+    position: static;
+    display: grid !important;
+    min-width: 0;
+    box-shadow: none;
+    padding: 0 0 0.3rem 0.6rem;
+  }
+  .user-name { max-width: none; }
+}
+@media (max-width: 760px) {
   .category-grid { grid-template-columns: repeat(2, 1fr); }
   .lot-grid { grid-template-columns: 1fr; }
   .home-search, .search-bar { flex-wrap: wrap; border-radius: 24px; }

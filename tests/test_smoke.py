@@ -25,6 +25,9 @@ def test_health_and_rules(client):
     assert health.json()["database"] == "ok"
     home = client.get("/")
     assert '<a class="logo" href="/" data-testid="site-logo">' in home.text
+    assert 'data-testid="nav-post-menu"' in home.text
+    assert 'data-testid="nav-login"' in home.text
+    assert 'data-testid="nav-user-menu"' not in home.text
     assert 'src="/static/logo.png"' in home.text
     assert 'alt="Лот"' in home.text
     assert 'href="/static/favicon.ico"' in home.text

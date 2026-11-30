@@ -21,6 +21,33 @@ document.querySelector("[data-testid='nav-toggle']")?.addEventListener("click", 
   event.currentTarget.setAttribute("aria-expanded", open ? "true" : "false");
 });
 
+document.querySelectorAll("details.header-menu").forEach((menu) => {
+  const summary = menu.querySelector("summary");
+  menu.addEventListener("toggle", () => {
+    if (menu.open) {
+      document.querySelectorAll("details.header-menu").forEach((other) => {
+        if (other !== menu) other.open = false;
+      });
+    }
+    if (summary) summary.setAttribute("aria-expanded", menu.open ? "true" : "false");
+  });
+});
+
+document.addEventListener("click", (event) => {
+  if (event.target.closest("details.header-menu")) return;
+  document.querySelectorAll("details.header-menu[open]").forEach((menu) => {
+    menu.open = false;
+  });
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  const open = document.querySelector("details.header-menu[open]");
+  if (!open) return;
+  open.open = false;
+  open.querySelector("summary")?.focus();
+});
+
 document.querySelectorAll("[data-watch-form]").forEach((form) => {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();

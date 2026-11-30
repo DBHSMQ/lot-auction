@@ -29,37 +29,58 @@
   <header class="site-header">
     <div class="bar">
       <a class="logo" href="/" data-testid="site-logo">
-        <img src="/static/logo.png" width="92" height="52" alt="Лот">
+        <img src="/static/logo.png" width="78" height="44" alt="Лот">
       </a>
-      <button class="nav-toggle" type="button" data-testid="nav-toggle" aria-expanded="false">Меню</button>
-      <a class="cta header-cta" href="/listings/new" data-testid="nav-create-listing">Разместить</a>
-      <nav class="nav" data-testid="nav">
-        <a class="{% if page_id in ['home', 'listings', 'listing', 'listing-new', 'listing-edit', 'my-listings', 'favorites', 'seller'] %}is-active{% endif %}" href="/listings" data-testid="nav-listings">Объявления</a>
-        <a class="{% if page_id in ['catalog', 'lot', 'lot-new', 'lot-edit', 'my-lots', 'my-bids', 'watchlist'] %}is-active{% endif %}" href="/auction" data-testid="nav-auction">Аукцион</a>
-        <a class="{% if page_id == 'rules' %}is-active{% endif %}" href="/rules" data-testid="nav-rules">Правила</a>
-        {% if user %}
-          <a class="{% if page_id in ['messages', 'message'] %}is-active{% endif %}" href="/messages" data-testid="nav-messages">
-            Сообщения
-            <span class="unread-badge" data-testid="unread-badge" data-count="{{ unread_count }}" {% if not unread_count %}hidden{% endif %}>{{ unread_count }}</span>
-          </a>
-          <a href="/my/listings" data-testid="nav-my-listings">Мои объявления</a>
-          <a href="/favorites" data-testid="nav-favorites">Избранные объявления</a>
-          <a href="/lots/new" data-testid="nav-create-lot">Новый лот</a>
-          <a href="/my/lots" data-testid="nav-my-lots">Мои лоты</a>
-          <a href="/my/bids" data-testid="nav-my-bids">Мои ставки</a>
-          <a href="/watchlist" data-testid="nav-watchlist">Избранные лоты</a>
-          {% if user.role == 'admin' %}
-            <a href="/admin" data-testid="nav-admin">Админка</a>
+      <button class="nav-toggle" type="button" data-testid="nav-toggle" aria-expanded="false" aria-controls="site-nav">Меню</button>
+      <nav class="nav" id="site-nav" data-testid="nav">
+        <div class="nav-primary">
+          <a class="{% if page_id in ['home', 'listings', 'listing', 'listing-new', 'listing-edit', 'my-listings', 'favorites', 'seller'] %}is-active{% endif %}" href="/listings" data-testid="nav-listings">Объявления</a>
+          <a class="{% if page_id in ['catalog', 'lot', 'lot-new', 'lot-edit', 'my-lots', 'my-bids', 'watchlist'] %}is-active{% endif %}" href="/auction" data-testid="nav-auction">Аукцион</a>
+          {% if user %}
+            <a class="{% if page_id in ['messages', 'message'] %}is-active{% endif %}" href="/messages" data-testid="nav-messages">
+              Сообщения
+              <span class="unread-badge" data-testid="unread-badge" data-count="{{ unread_count }}" {% if not unread_count %}hidden{% endif %}>{{ unread_count }}</span>
+            </a>
           {% endif %}
-          <a href="/profile" data-testid="nav-profile"><span data-testid="nav-user">{{ user.display_name }}</span></a>
-          <form method="post" action="/logout">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <button type="submit" data-testid="nav-logout">Выйти</button>
-          </form>
-        {% else %}
-          <a href="/login" data-testid="nav-login">Войти</a>
-          <a href="/register" data-testid="nav-register">Регистрация</a>
-        {% endif %}
+          <a class="{% if page_id == 'rules' %}is-active{% endif %}" href="/rules" data-testid="nav-rules">Правила</a>
+        </div>
+        <div class="nav-end">
+          <details class="header-menu post-menu" data-testid="nav-post-menu">
+            <summary class="cta header-cta" data-testid="nav-post-toggle" aria-expanded="false" aria-haspopup="menu">Разместить</summary>
+            <div class="menu-panel" role="menu">
+              <a href="/listings/new" data-testid="nav-create-listing" role="menuitem">Объявление</a>
+              <a href="/lots/new" data-testid="nav-create-lot" role="menuitem">Лот</a>
+            </div>
+          </details>
+          {% if user %}
+            {% set name_parts = user.display_name.split() %}
+            {% set initials = name_parts[0][:1] ~ (name_parts[1][:1] if name_parts|length > 1 else '') %}
+            <details class="header-menu user-menu" data-testid="nav-user-menu">
+              <summary class="user-toggle" data-testid="nav-user-menu-toggle" aria-expanded="false" aria-haspopup="menu">
+                <span class="avatar" aria-hidden="true">{{ initials }}</span>
+                <span class="user-name" data-testid="nav-user">{{ user.display_name }}</span>
+              </summary>
+              <div class="menu-panel" role="menu">
+                <a href="/profile" data-testid="nav-profile" role="menuitem">Профиль</a>
+                <a href="/my/listings" data-testid="nav-my-listings" role="menuitem">Мои объявления</a>
+                <a href="/my/lots" data-testid="nav-my-lots" role="menuitem">Мои лоты</a>
+                <a href="/my/bids" data-testid="nav-my-bids" role="menuitem">Мои ставки</a>
+                <a href="/favorites" data-testid="nav-favorites" role="menuitem">Избранные объявления</a>
+                <a href="/watchlist" data-testid="nav-watchlist" role="menuitem">Избранные лоты</a>
+                {% if user.role == 'admin' %}
+                  <a href="/admin" data-testid="nav-admin" role="menuitem">Админка</a>
+                {% endif %}
+                <form method="post" action="/logout">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button type="submit" data-testid="nav-logout" role="menuitem">Выйти</button>
+                </form>
+              </div>
+            </details>
+          {% else %}
+            <a href="/login" data-testid="nav-login">Войти</a>
+            <a class="register-link" href="/register" data-testid="nav-register">Регистрация</a>
+          {% endif %}
+        </div>
       </nav>
     </div>
   </header>
