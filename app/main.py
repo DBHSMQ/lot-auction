@@ -15,6 +15,7 @@ from app.deps import load_user
 from app.errors import BusinessError
 from app.routers.api import router as api_router
 from app.routers.listings_pages import router as listing_pages_router
+from app.routers.messages_pages import router as messages_pages_router
 from app.routers.pages import render, router as pages_router
 from app.security import new_token
 from app.services.images import resolve_media, upload_root
@@ -62,6 +63,18 @@ def _install_openapi(app: FastAPI) -> None:
             "properties": {"status": {"type": "string", "enum": ["active", "sold", "archived"]}},
             "required": ["status"],
         }
+        components["MessageWrite"] = {
+            "type": "object",
+            "properties": {"text": {"type": "string", "minLength": 1, "maxLength": 2000}},
+            "required": ["text"],
+        }
+        components["ConversationOpen"] = {
+            "type": "object",
+            "properties": {
+                "listing_id": {"type": "integer"},
+                "lot_id": {"type": "integer"},
+            },
+        }
         listing_body = {
             "required": True,
             "content": {
@@ -88,6 +101,18 @@ def _install_openapi(app: FastAPI) -> None:
         patch = paths.get("/api/listings/{listing_id}", {}).get("patch")
         if patch is not None:
             patch["requestBody"] = listing_body
+        send_path = paths.get("/api/conversations/{conversation_id}/messages", {}).get("post")
+        if send_path is not None:
+            send_path["requestBody"] = {
+                "required": True,
+                "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MessageWrite"}}},
+            }
+        open_path = paths.get("/api/conversations", {}).get("post")
+        if open_path is not None:
+            open_path["requestBody"] = {
+                "required": True,
+                "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ConversationOpen"}}},
+            }
         status_path = paths.get("/api/admin/listings/{listing_id}/status", {}).get("post")
         if status_path is not None:
             status_path["requestBody"] = {
@@ -110,6 +135,7 @@ def create_app() -> FastAPI:
     app.include_router(api_router)
     app.include_router(pages_router)
     app.include_router(listing_pages_router)
+    app.include_router(messages_pages_router)
     _install_openapi(app)
     app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
 

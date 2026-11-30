@@ -57,15 +57,29 @@ templates.env.filters["bids_label"] = bids_label
 
 
 def render(request: Request, name: str, status_code: int = 200, **ctx):
+    user = ctx.get("user")
+    unread = ctx.get("unread_count")
+    if unread is None and user is not None:
+        from app.database import get_sessionmaker
+        from app.services.messages import unread_count
+
+        extra = get_sessionmaker()()
+        try:
+            unread = unread_count(extra, user)
+        finally:
+            extra.close()
     context = {
         "request": request,
         "csrf_token": getattr(request.state, "csrf_token", ""),
         "flash": getattr(request.state, "flash", None),
-        "user": ctx.get("user"),
+        "user": user,
         "page_id": ctx.get("page_id", ""),
         "poll_ms": POLL_INTERVAL_MS,
+        "unread_count": unread or 0,
     }
     context.update(ctx)
+    if ctx.get("unread_count") is None:
+        context["unread_count"] = unread or 0
     return templates.TemplateResponse(request, name, context, status_code=status_code)
 
 

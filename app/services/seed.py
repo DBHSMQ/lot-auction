@@ -8,12 +8,14 @@ from app import clock
 from app.models import (
     Bid,
     Category,
+    Conversation,
     Listing,
     ListingCategory,
     ListingFavorite,
     ListingImage,
     Lot,
     LotImage,
+    Message,
     User,
     WatchItem,
 )
@@ -510,6 +512,53 @@ def seed(db: Session) -> None:
                     created_at=moment,
                 )
             )
+    corgi = listings[27]
+    corgi_chat = Conversation(
+        listing_id=corgi.id,
+        buyer_id=users[1].id,
+        seller_id=corgi.owner_id,
+        created_at=moment - timedelta(hours=6),
+        updated_at=moment - timedelta(hours=3),
+    )
+    db.add(corgi_chat)
+    db.flush()
+    db.add(
+        Message(
+            conversation_id=corgi_chat.id,
+            sender_id=users[1].id,
+            body="Здравствуйте! Щенок корги ещё продаётся? Можно посмотреть на выходных.",
+            created_at=moment - timedelta(hours=5),
+            read_at=moment - timedelta(hours=4),
+        )
+    )
+    db.add(
+        Message(
+            conversation_id=corgi_chat.id,
+            sender_id=corgi.owner_id,
+            body="Да, три месяца, прививки есть. Напишите, когда удобно приехать в Москву.",
+            created_at=moment - timedelta(hours=3),
+            read_at=None,
+        )
+    )
+    painting = lots[10]
+    lot_chat = Conversation(
+        lot_id=painting.id,
+        buyer_id=users[2].id,
+        seller_id=painting.owner_id,
+        created_at=moment - timedelta(hours=2),
+        updated_at=moment - timedelta(hours=1),
+    )
+    db.add(lot_chat)
+    db.flush()
+    db.add(
+        Message(
+            conversation_id=lot_chat.id,
+            sender_id=users[2].id,
+            body="Добрый день! Подскажите размеры картины «Набережная» до ставки.",
+            created_at=moment - timedelta(hours=1),
+            read_at=None,
+        )
+    )
     db.commit()
 
 
@@ -518,6 +567,8 @@ def clear_all(db: Session) -> None:
     bind = db.get_bind()
     if bind.dialect.name == "sqlite":
         for table in (
+            "messages",
+            "conversations",
             "listing_favorites",
             "listing_images",
             "listings",
@@ -539,7 +590,7 @@ def clear_all(db: Session) -> None:
     else:
         db.execute(
             text(
-                "TRUNCATE TABLE listing_favorites, listing_images, listings, listing_categories, "
+                "TRUNCATE TABLE messages, conversations, listing_favorites, listing_images, listings, listing_categories, "
                 "watchlist, bids, lot_images, lots, login_attempts, "
                 "sessions, categories, users RESTART IDENTITY CASCADE"
             )

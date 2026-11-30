@@ -6,6 +6,12 @@
     <p class="chip">{{ lot.category_name }}</p>
     <h1 data-testid="lot-title">{{ lot.title }}</h1>
     <p class="owner">Продавец: <span data-testid="lot-owner">{{ lot.owner_name }}</span></p>
+    {% if not lot.is_mine %}
+      <form method="post" action="/lots/{{ lot.id }}/contact">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="cta" type="submit" data-testid="message-seller">Написать продавцу</button>
+      </form>
+    {% endif %}
     {% if lot.image_url %}
       <img class="lot-photo" src="{{ lot.image_url }}" alt="" data-testid="lot-image">
     {% else %}

@@ -30,6 +30,12 @@
       <p class="eyebrow">Продавец</p>
       <p data-testid="seller-name">{{ listing.owner_name }}</p>
       <a href="/users/{{ listing.owner_id }}" data-testid="seller-link">Профиль продавца</a>
+      {% if not listing.is_mine %}
+        <form method="post" action="/listings/{{ listing.id }}/contact">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="cta" type="submit" data-testid="message-seller">Написать продавцу</button>
+        </form>
+      {% endif %}
       <div data-testid="seller-contact">
         {% if user and listing.seller.email %}
           <a class="cta" href="mailto:{{ listing.seller.email }}">Написать <span data-testid="seller-email">{{ listing.seller.email }}</span></a>

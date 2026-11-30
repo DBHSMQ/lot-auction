@@ -11,6 +11,7 @@ from app.deps import load_user, require_admin, require_user
 from app.errors import BusinessError
 from app.models import Bid, Category, Listing, Lot, User, WatchItem
 from app.routers.listings_api import router as listings_router
+from app.routers.messages_api import router as messages_router
 from app.present import bid_public, category_public, lot_public, user_public
 from app.services.accounts import (
     authenticate,
@@ -51,6 +52,7 @@ from app.web import SESSION_COOKIE, enforce_csrf, parse_bool, read_body
 
 router = APIRouter(prefix="/api")
 router.include_router(listings_router)
+router.include_router(messages_router)
 
 
 def _lot_payload(db: Session, lot: Lot, viewer: User | None, *, with_bids: bool = False) -> dict:

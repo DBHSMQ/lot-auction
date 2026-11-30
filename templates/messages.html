@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Сообщения{% endblock %}
+{% block content %}
+<h1>Сообщения</h1>
+{% if conversations %}
+  <div class="thread-list" data-testid="conversation-list">
+    {% for item in conversations %}
+      <a class="thread-card" href="/messages/{{ item.id }}" data-testid="conversation-item" data-conversation-id="{{ item.id }}" data-unread="{{ item.unread }}">
+        <span class="thread-thumb">
+          {% if item.image_url %}
+            <img src="{{ item.image_url }}" alt="" data-testid="conversation-thumb">
+          {% else %}
+            <span class="placeholder" data-testid="conversation-thumb">без фото</span>
+          {% endif %}
+        </span>
+        <span class="thread-copy">
+          <strong data-testid="conversation-title">{{ item.item_title }}</strong>
+          <span data-testid="conversation-peer">{{ item.other_user_name }}</span>
+          <span class="meta" data-testid="conversation-last">{{ item.last_text or "Пока нет сообщений" }}</span>
+        </span>
+        {% if item.unread %}
+          <span class="unread-badge" data-testid="conversation-unread" data-count="{{ item.unread }}">{{ item.unread }}</span>
+        {% endif %}
+      </a>
+    {% endfor %}
+  </div>
+{% else %}
+  <p class="empty" data-testid="messages-empty">Переписок пока нет. Напишите продавцу с карточки объявления или лота.</p>
+{% endif %}
+{% endblock %}

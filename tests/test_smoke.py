@@ -398,4 +398,6 @@ def test_alembic_upgrade(tmp_path):
         "listing_categories",
         "listing_images",
         "listing_favorites",
+        "conversations",
+        "messages",
     } <= names

@@ -38,6 +38,10 @@
         <a class="{% if page_id in ['catalog', 'lot', 'lot-new', 'lot-edit', 'my-lots', 'my-bids', 'watchlist'] %}is-active{% endif %}" href="/auction" data-testid="nav-auction">Аукцион</a>
         <a class="{% if page_id == 'rules' %}is-active{% endif %}" href="/rules" data-testid="nav-rules">Правила</a>
         {% if user %}
+          <a class="{% if page_id in ['messages', 'message'] %}is-active{% endif %}" href="/messages" data-testid="nav-messages">
+            Сообщения
+            <span class="unread-badge" data-testid="unread-badge" data-count="{{ unread_count }}" {% if not unread_count %}hidden{% endif %}>{{ unread_count }}</span>
+          </a>
           <a href="/my/listings" data-testid="nav-my-listings">Мои объявления</a>
           <a href="/favorites" data-testid="nav-favorites">Избранные объявления</a>
           <a href="/lots/new" data-testid="nav-create-lot">Новый лот</a>

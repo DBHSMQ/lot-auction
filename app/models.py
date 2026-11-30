@@ -5,11 +5,13 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
     TypeDecorator,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -235,3 +237,57 @@ class ListingFavorite(Base):
 
     user: Mapped[User] = relationship()
     listing: Mapped[Listing] = relationship()
+
+
+class Conversation(Base):
+    __tablename__ = "conversations"
+    __table_args__ = (
+        CheckConstraint(
+            "(listing_id IS NOT NULL AND lot_id IS NULL) OR (listing_id IS NULL AND lot_id IS NOT NULL)",
+            name="ck_conversation_one_item",
+        ),
+        Index(
+            "uq_conversations_listing_buyer",
+            "listing_id",
+            "buyer_id",
+            unique=True,
+            sqlite_where=text("listing_id IS NOT NULL"),
+            postgresql_where=text("listing_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_conversations_lot_buyer",
+            "lot_id",
+            "buyer_id",
+            unique=True,
+            sqlite_where=text("lot_id IS NOT NULL"),
+            postgresql_where=text("lot_id IS NOT NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    listing_id: Mapped[int | None] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), index=True)
+    lot_id: Mapped[int | None] = mapped_column(ForeignKey("lots.id", ondelete="CASCADE"), index=True)
+    buyer_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    seller_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_utcnow_type)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_utcnow_type, index=True)
+
+    listing: Mapped["Listing | None"] = relationship()
+    lot: Mapped["Lot | None"] = relationship()
+    buyer: Mapped[User] = relationship(foreign_keys=[buyer_id])
+    seller: Mapped[User] = relationship(foreign_keys=[seller_id])
+    messages: Mapped[list["Message"]] = relationship(back_populates="conversation")
+
+
+class Message(Base):
+    __tablename__ = "messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
+    sender_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    body: Mapped[str] = mapped_column("text", Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_utcnow_type, index=True)
+    read_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+    conversation: Mapped[Conversation] = relationship(back_populates="messages")
+    sender: Mapped[User] = relationship()

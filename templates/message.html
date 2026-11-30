@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ item_title }}{% endblock %}
+{% block content %}
+<p class="meta"><a href="/messages" data-testid="messages-back">Все сообщения</a></p>
+<section class="chat-head">
+  {% if item_image %}
+    <img class="thread-thumb" src="{{ item_image }}" alt="" data-testid="chat-thumb">
+  {% endif %}
+  <div>
+    <h1 data-testid="chat-title"><a href="{{ item_url }}">{{ item_title }}</a></h1>
+    <p data-testid="chat-peer">{{ peer.display_name }}</p>
+  </div>
+</section>
+<div class="message-log" data-testid="message-list">
+  {% for message in messages %}
+    <article class="message-bubble" data-testid="message-bubble" data-message-id="{{ message.id }}" data-mine="{{ 'true' if message.is_mine else 'false' }}">
+      <p data-testid="message-text">{{ message.text }}</p>
+      <time class="meta" data-testid="message-time" datetime="{{ message.created_at }}">{{ message.created_at_display }}</time>
+    </article>
+  {% else %}
+    <p class="empty" data-testid="messages-empty">Напишите первое сообщение.</p>
+  {% endfor %}
+</div>
+<form class="composer" method="post" action="/messages/{{ conversation.id }}" novalidate data-testid="message-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label>Сообщение
+    <textarea name="text" rows="3" maxlength="2000" data-testid="message-input" placeholder="Напишите продавцу">{{ draft }}</textarea>
+  </label>
+  {% if errors.get('text') %}<p class="field-error" data-testid="error-text">{{ errors.text }}</p>{% endif %}
+  <button type="submit" data-testid="message-send">Отправить</button>
+</form>
+{% endblock %}
