@@ -9,7 +9,8 @@ from app.config import get_settings
 from app.database import get_db
 from app.deps import load_user, require_admin, require_user
 from app.errors import BusinessError
-from app.models import Bid, Category, Lot, User, WatchItem
+from app.models import Bid, Category, Listing, Lot, User, WatchItem
+from app.routers.listings_api import router as listings_router
 from app.present import bid_public, category_public, lot_public, user_public
 from app.services.accounts import (
     authenticate,
@@ -49,6 +50,7 @@ from app.services.seed import reset_database
 from app.web import SESSION_COOKIE, enforce_csrf, parse_bool, read_body
 
 router = APIRouter(prefix="/api")
+router.include_router(listings_router)
 
 
 def _lot_payload(db: Session, lot: Lot, viewer: User | None, *, with_bids: bool = False) -> dict:
@@ -294,6 +296,8 @@ def api_stats(request: Request, db: Session = Depends(get_db)):
         "lots": db.query(Lot).count(),
         "bids": db.query(Bid).count(),
         "active_lots": db.query(Lot).filter(Lot.status == "active").count(),
+        "listings": db.query(Listing).count(),
+        "active_listings": db.query(Listing).filter(Listing.status == "active").count(),
     }
 
 
@@ -407,10 +411,37 @@ def api_snapshot(db: Session = Depends(get_db)):
         {"user_id": row.user_id, "lot_id": row.lot_id}
         for row in db.query(WatchItem).order_by(WatchItem.user_id, WatchItem.lot_id).all()
     ]
+    from app.models import ListingCategory, ListingFavorite
+    from app.present import listing_category_public
+
+    listing_categories = [
+        listing_category_public(row)
+        for row in db.query(ListingCategory).order_by(ListingCategory.id).all()
+    ]
+    listings = [
+        {
+            "id": row.id,
+            "title": row.title,
+            "owner_id": row.owner_id,
+            "category_id": row.category_id,
+            "price": row.price,
+            "city": row.city,
+            "condition": row.condition,
+            "status": row.status,
+        }
+        for row in db.query(Listing).order_by(Listing.id).all()
+    ]
+    favorites = [
+        {"user_id": row.user_id, "listing_id": row.listing_id}
+        for row in db.query(ListingFavorite).order_by(ListingFavorite.user_id, ListingFavorite.listing_id).all()
+    ]
     return {
         "users": users,
         "categories": categories,
         "lots": lots,
         "bids": bids,
         "watchlist": watch,
+        "listing_categories": listing_categories,
+        "listings": listings,
+        "favorites": favorites,
     }

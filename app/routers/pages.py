@@ -89,6 +89,10 @@ def rules_rows() -> list[dict]:
         {"id": "rule-email", "label": "Email", "value": f"{constants.EMAIL_MIN}–{constants.EMAIL_MAX} символов, латиница"},
         {"id": "rule-login-limit", "label": "Лимит входа", "value": f"{constants.LOGIN_MAX_FAILURES} неудач за {constants.LOGIN_WINDOW_SECONDS // 60} минут"},
         {"id": "rule-image", "label": "Фото", "value": "JPEG, PNG или WebP, до 2 МБ"},
+        {"id": "rule-listing-price", "label": "Цена объявления", "value": "1–10 000 000 ₽"},
+        {"id": "rule-listing-city", "label": "Город", "value": f"{constants.CITY_MIN}–{constants.CITY_MAX} символов"},
+        {"id": "rule-listing-condition", "label": "Состояние", "value": "new или used"},
+        {"id": "rule-listing-photos", "label": "Фото объявления", "value": f"до {constants.LISTING_PHOTOS_MAX}, каждое до 2 МБ"},
         {"id": "rule-page-size", "label": "Размер страницы", "value": str(settings.page_size)},
         {"id": "rule-delay", "label": "Задержка сохранения профиля", "value": f"{settings.profile_save_delay_ms} мс"},
     ]
@@ -100,7 +104,7 @@ def catalog_href(query, page: int) -> str:
         params["q"] = query.q
     if query.category_id:
         params["category"] = query.category_id
-    return "/?" + urlencode(params)
+    return "/auction?" + urlencode(params)
 
 
 def lot_values(data: dict | None, lot: dict | None) -> dict:
@@ -130,7 +134,7 @@ def published_categories(db: Session, current_id: int | None = None) -> list[Cat
     return rows
 
 
-@router.get("/", include_in_schema=False)
+@router.get("/auction", include_in_schema=False)
 def catalog_page(request: Request, db: Session = Depends(get_db)):
     user = load_user(request, db)
     categories = active_categories(db)
@@ -557,13 +561,15 @@ def admin_home(request: Request, db: Session = Depends(get_db)):
     if user.role != "admin":
         return render(request, "error.html", 403, page_id="error", user=user, code=403, message=texts.FORBIDDEN)
     finalize_expired(db)
-    from app.models import Bid, Lot, User
+    from app.models import Bid, Listing, Lot, User
 
     stats = {
         "users": db.query(User).count(),
         "lots": db.query(Lot).count(),
         "bids": db.query(Bid).count(),
         "active_lots": db.query(Lot).filter(Lot.status == "active").count(),
+        "listings": db.query(Listing).count(),
+        "active_listings": db.query(Listing).filter(Listing.status == "active").count(),
     }
     return render(request, "admin_home.html", page_id="admin", user=user, stats=stats)
 

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>{% block title %}Лот{% endblock %} — аукцион</title>
+  <title>{% block title %}Лот{% endblock %} — объявления и аукцион</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,23 +17,29 @@
   data-role="{{ user.role if user else 'guest' }}"
   data-user-id="{{ user.id if user else '' }}"
   {% if lot is defined and lot %}data-lot-id="{{ lot.id }}" data-ends-at="{{ lot.ends_at }}"{% endif %}
+  {% if listing is defined and listing %}data-listing-id="{{ listing.id }}"{% endif %}
   data-poll-ms="{{ poll_ms }}"
 >
   <a class="skip" href="#content">К содержимому</a>
   <header class="site-header">
     <div class="bar">
-      <a class="logo" href="/" data-testid="nav-catalog">
+      <a class="logo" href="/" data-testid="nav-home">
         <span class="mark" aria-hidden="true"></span>
         Лот
       </a>
       <button class="nav-toggle" type="button" data-testid="nav-toggle" aria-expanded="false">Меню</button>
       <nav class="nav" data-testid="nav">
+        <a href="/listings" data-testid="nav-listings">Объявления</a>
+        <a href="/auction" data-testid="nav-auction">Аукцион</a>
         <a href="/rules" data-testid="nav-rules">Правила</a>
         {% if user %}
+          <a href="/listings/new" data-testid="nav-create-listing">Новое объявление</a>
+          <a href="/my/listings" data-testid="nav-my-listings">Мои объявления</a>
+          <a href="/favorites" data-testid="nav-favorites">Избранные объявления</a>
           <a href="/lots/new" data-testid="nav-create-lot">Новый лот</a>
           <a href="/my/lots" data-testid="nav-my-lots">Мои лоты</a>
           <a href="/my/bids" data-testid="nav-my-bids">Мои ставки</a>
-          <a href="/watchlist" data-testid="nav-watchlist">Избранное</a>
+          <a href="/watchlist" data-testid="nav-watchlist">Избранные лоты</a>
           {% if user.role == 'admin' %}
             <a href="/admin" data-testid="nav-admin">Админка</a>
           {% endif %}
@@ -53,9 +59,9 @@
     {% block content %}{% endblock %}
   </main>
   <footer class="site-footer">
-    <p>Учебный стенд «Лот» для автотестов. Торги учебные, оплата не подключена.</p>
+    <p>Учебный стенд «Лот»: доска объявлений и отдельный аукцион. Оплата не подключена.</p>
     <p><a href="/docs" data-testid="api-docs-link">Документация API</a> · <a href="/rules">Правила границ</a></p>
-    <p data-testid="app-version">версия 1.0.0</p>
+    <p data-testid="app-version">версия 1.1.0</p>
   </footer>
   <div data-testid="toast-container" class="toasts" aria-live="polite">
     {% if flash %}

@@ -162,3 +162,76 @@ class WatchItem(Base):
 
     user: Mapped[User] = relationship()
     lot: Mapped[Lot] = relationship()
+
+
+class ListingCategory(Base):
+    __tablename__ = "listing_categories"
+    __table_args__ = (UniqueConstraint("name_norm", name="uq_listing_categories_name_norm"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("listing_categories.id"), index=True)
+    name: Mapped[str] = mapped_column(String(40))
+    name_norm: Mapped[str] = mapped_column(String(40))
+    slug: Mapped[str] = mapped_column(String(80), unique=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_utcnow_type)
+
+    parent: Mapped["ListingCategory | None"] = relationship(
+        "ListingCategory",
+        remote_side="ListingCategory.id",
+        foreign_keys=[parent_id],
+    )
+
+
+class Listing(Base):
+    __tablename__ = "listings"
+    __table_args__ = (
+        CheckConstraint("price >= 1 AND price <= 10000000", name="ck_listing_price"),
+        CheckConstraint("condition IN ('new', 'used')", name="ck_listing_condition"),
+        CheckConstraint("status IN ('active', 'sold', 'archived')", name="ck_listing_status"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    category_id: Mapped[int] = mapped_column(ForeignKey("listing_categories.id"), index=True)
+    title: Mapped[str] = mapped_column(String(100))
+    title_norm: Mapped[str] = mapped_column(String(100), index=True)
+    description: Mapped[str] = mapped_column(Text)
+    description_norm: Mapped[str] = mapped_column(Text)
+    price: Mapped[int] = mapped_column(Integer, index=True)
+    city: Mapped[str] = mapped_column(String(40))
+    city_norm: Mapped[str] = mapped_column(String(40), index=True)
+    condition: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16), default="active", index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_utcnow_type, index=True)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_utcnow_type)
+
+    owner: Mapped[User] = relationship()
+    category: Mapped[ListingCategory] = relationship()
+    images: Mapped[list["ListingImage"]] = relationship(back_populates="listing")
+
+
+class ListingImage(Base):
+    __tablename__ = "listing_images"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    listing_id: Mapped[int] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), index=True)
+    stored_name: Mapped[str] = mapped_column(String(80))
+    content_type: Mapped[str] = mapped_column(String(40))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    position: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_utcnow_type)
+
+    listing: Mapped[Listing] = relationship(back_populates="images")
+
+
+class ListingFavorite(Base):
+    __tablename__ = "listing_favorites"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    listing_id: Mapped[int] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_utcnow_type)
+
+    user: Mapped[User] = relationship()
+    listing: Mapped[Listing] = relationship()

@@ -6,6 +6,8 @@ from app.constants import (
     BID_MIN,
     CATEGORY_NAME_MAX,
     CATEGORY_NAME_MIN,
+    CITY_MAX,
+    CITY_MIN,
     DESCRIPTION_MAX,
     DESCRIPTION_MIN,
     DIGIT_STRING_MAX,
@@ -120,6 +122,36 @@ def validate_category_name(raw: object) -> tuple[str | None, str | None]:
     if not CATEGORY_NAME_MIN <= len(name) <= CATEGORY_NAME_MAX:
         return None, texts.CATEGORY_NAME_RULES
     return name, None
+
+
+CITY_RE = re.compile(r"[A-Za-zА-Яа-яЁё]+(?:[ \-][A-Za-zА-Яа-яЁё]+)*")
+
+
+def validate_city(raw: object) -> tuple[str | None, str | None]:
+    if raw is None:
+        return None, texts.CITY_RULES
+    city = collapse(str(raw))
+    if not CITY_MIN <= len(city) <= CITY_MAX or not CITY_RE.fullmatch(city):
+        return None, texts.CITY_RULES
+    return city, None
+
+
+def validate_condition(raw: object) -> tuple[str | None, str | None]:
+    if raw is None:
+        return None, texts.CONDITION_RULES
+    condition = str(raw).strip().lower()
+    if condition not in {"new", "used"}:
+        return None, texts.CONDITION_RULES
+    return condition, None
+
+
+def validate_listing_price(raw: object) -> tuple[int | None, str | None]:
+    price, error = parse_int(raw)
+    if error or price is None:
+        return None, error or texts.INTEGER_REQUIRED
+    if not PRICE_MIN <= price <= PRICE_MAX:
+        return None, texts.LISTING_PRICE_RULES
+    return price, None
 
 
 def validate_search(raw: object) -> tuple[str, str | None]:

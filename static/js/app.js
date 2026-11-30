@@ -44,3 +44,27 @@ document.querySelectorAll("[data-watch-form]").forEach((form) => {
     showToast(payload.watching ? "Добавлено в избранное" : "Убрано из избранного", "success");
   });
 });
+
+document.querySelectorAll("[data-favorite-form]").forEach((form) => {
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const listingId = form.dataset.listingId;
+    const response = await fetch(`/api/favorites/${listingId}/toggle`, {
+      method: "POST",
+      headers: { "X-CSRF-Token": csrfToken(), Accept: "application/json" },
+    });
+    if (response.status === 401) {
+      window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+      return;
+    }
+    const payload = await response.json();
+    if (!response.ok) {
+      showToast(payload.detail || "Не получилось", "error");
+      return;
+    }
+    const button = form.querySelector("[data-testid='favorite-toggle']");
+    button.dataset.favorited = payload.favorited ? "true" : "false";
+    button.textContent = payload.favorited ? "В избранном" : "В избранное";
+    showToast(payload.favorited ? "Объявление в избранном" : "Убрано из избранного", "success");
+  });
+});

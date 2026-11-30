@@ -4,9 +4,21 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app import clock
-from app.models import Bid, Category, Lot, LotImage, User, WatchItem
+from app.models import (
+    Bid,
+    Category,
+    Listing,
+    ListingCategory,
+    ListingFavorite,
+    ListingImage,
+    Lot,
+    LotImage,
+    User,
+    WatchItem,
+)
 from app.security import hash_password, normalize_text, slugify
 from app.services.images import clear_upload_dir, solid_png, write_image_bytes
+from app.services.listing_seed import LISTING_FAVORITES, LISTING_TREE, LISTINGS, PHOTO_RGB
 
 USERS = (
     ("admin@test.local", "Admin12345", "Администратор", "admin", False),
@@ -313,6 +325,79 @@ def seed(db: Session) -> None:
     db.add(WatchItem(user_id=users[1].id, lot_id=lots[14].id, created_at=moment))
     db.add(WatchItem(user_id=users[2].id, lot_id=lots[1].id, created_at=moment))
     db.add(WatchItem(user_id=users[2].id, lot_id=lots[7].id, created_at=moment))
+    categories_by_slug: dict[str, ListingCategory] = {}
+    order = 0
+    for parent_name, children in LISTING_TREE:
+        order += 10
+        parent = ListingCategory(
+            name=parent_name,
+            name_norm=normalize_text(parent_name),
+            slug=slugify(parent_name),
+            is_active=True,
+            sort_order=order,
+            created_at=moment,
+        )
+        db.add(parent)
+        db.flush()
+        categories_by_slug[parent.slug] = parent
+        for child_offset, child_name in enumerate(children, start=1):
+            child = ListingCategory(
+                parent_id=parent.id,
+                name=child_name,
+                name_norm=normalize_text(child_name),
+                slug=slugify(child_name),
+                is_active=True,
+                sort_order=order + child_offset,
+                created_at=moment,
+            )
+            db.add(child)
+            db.flush()
+            categories_by_slug[child.slug] = child
+    listings: list[Listing] = []
+    for index, row in enumerate(LISTINGS, start=1):
+        title, description, owner_index, category_slug, price, city, condition, status, _photo = row
+        created = moment - timedelta(minutes=(len(LISTINGS) + 1 - index))
+        listing = Listing(
+            owner_id=users[owner_index].id,
+            category_id=categories_by_slug[category_slug].id,
+            title=title,
+            title_norm=normalize_text(title),
+            description=description,
+            description_norm=normalize_text(description),
+            price=price,
+            city=city,
+            city_norm=normalize_text(city),
+            condition=condition,
+            status=status,
+            created_at=created,
+            updated_at=created,
+        )
+        db.add(listing)
+        listings.append(listing)
+    db.flush()
+    for index, row in enumerate(LISTINGS, start=1):
+        if not row[8]:
+            continue
+        stored, size = write_image_bytes(solid_png(64, 48, PHOTO_RGB[index]), "image/png")
+        db.add(
+            ListingImage(
+                listing_id=listings[index - 1].id,
+                stored_name=stored,
+                content_type="image/png",
+                size_bytes=size,
+                position=1,
+                created_at=moment,
+            )
+        )
+    for user_index, listing_numbers in LISTING_FAVORITES:
+        for listing_no in listing_numbers:
+            db.add(
+                ListingFavorite(
+                    user_id=users[user_index].id,
+                    listing_id=listings[listing_no - 1].id,
+                    created_at=moment,
+                )
+            )
     db.commit()
 
 
@@ -321,6 +406,10 @@ def clear_all(db: Session) -> None:
     bind = db.get_bind()
     if bind.dialect.name == "sqlite":
         for table in (
+            "listing_favorites",
+            "listing_images",
+            "listings",
+            "listing_categories",
             "watchlist",
             "bids",
             "lot_images",
@@ -338,7 +427,8 @@ def clear_all(db: Session) -> None:
     else:
         db.execute(
             text(
-                "TRUNCATE TABLE watchlist, bids, lot_images, lots, login_attempts, "
+                "TRUNCATE TABLE listing_favorites, listing_images, listings, listing_categories, "
+                "watchlist, bids, lot_images, lots, login_attempts, "
                 "sessions, categories, users RESTART IDENTITY CASCADE"
             )
         )

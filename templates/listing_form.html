@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}{{ "Новое объявление" if mode == "create" else "Редактирование" }}{% endblock %}
+{% block content %}
+<h1>{{ "Новое объявление" if mode == "create" else "Редактировать объявление" }}</h1>
+<p class="lede">Название 3–100 символов, описание 10–2000, цена 1–10&nbsp;000&nbsp;000 ₽. Раздел — подраздел, не корневой. Фото до 8 штук: JPEG, PNG или WebP, каждое до 2 МБ.</p>
+{% if form_error %}<p class="form-error" data-testid="form-error">{{ form_error }}</p>{% endif %}
+<form method="post" enctype="multipart/form-data" novalidate data-testid="listing-form" action="{{ '/listings/new' if mode == 'create' else '/listings/' ~ listing.id ~ '/edit' }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" data-testid="csrf-token">
+  <label>Название
+    <input name="title" value="{{ values.title }}" data-testid="listing-title-input">
+  </label>
+  {% if errors.get('title') %}<p class="field-error" data-testid="error-title">{{ errors.title }}</p>{% endif %}
+  <label>Описание
+    <textarea name="description" rows="6" data-testid="listing-description-input">{{ values.description }}</textarea>
+  </label>
+  {% if errors.get('description') %}<p class="field-error" data-testid="error-description">{{ errors.description }}</p>{% endif %}
+  <label>Раздел
+    <select name="category_id" data-testid="listing-category">
+      <option value="">Выберите</option>
+      {% for group in tree %}
+        <optgroup label="{{ group.category.name }}">
+          {% for child in group.children %}
+            <option value="{{ child.id }}" {% if values.category_id == child.id|string %}selected{% endif %}>{{ child.name }}</option>
+          {% endfor %}
+        </optgroup>
+      {% endfor %}
+    </select>
+  </label>
+  {% if errors.get('category_id') %}<p class="field-error" data-testid="error-category_id">{{ errors.category_id }}</p>{% endif %}
+  <label>Цена, ₽
+    <input name="price" inputmode="numeric" value="{{ values.price }}" data-testid="listing-price-input">
+  </label>
+  {% if errors.get('price') %}<p class="field-error" data-testid="error-price">{{ errors.price }}</p>{% endif %}
+  <label>Город
+    <input name="city" value="{{ values.city }}" data-testid="listing-city-input">
+  </label>
+  {% if errors.get('city') %}<p class="field-error" data-testid="error-city">{{ errors.city }}</p>{% endif %}
+  <label>Состояние
+    <select name="condition" data-testid="listing-condition">
+      <option value="">Выберите</option>
+      <option value="new" {% if values.condition == 'new' %}selected{% endif %}>Новое</option>
+      <option value="used" {% if values.condition == 'used' %}selected{% endif %}>Б/у</option>
+    </select>
+  </label>
+  {% if errors.get('condition') %}<p class="field-error" data-testid="error-condition">{{ errors.condition }}</p>{% endif %}
+  {% if mode == 'edit' and listing.image_urls %}
+    <fieldset data-testid="listing-current-photos">
+      <legend>Текущие фото</legend>
+      {% for url in listing.image_urls %}
+        <label>
+          <img src="{{ url }}" alt="" width="96">
+          <input type="checkbox" name="remove_image_ids" value="{{ listing.image_ids[loop.index0] }}" data-testid="listing-remove-photo">
+          убрать
+        </label>
+      {% endfor %}
+    </fieldset>
+  {% endif %}
+  <label>Фото
+    <input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple data-testid="listing-photos-input">
+  </label>
+  {% if errors.get('photos') %}<p class="field-error" data-testid="error-photos">{{ errors.photos }}</p>{% endif %}
+  <button type="submit" data-testid="listing-submit">{{ "Опубликовать" if mode == "create" else "Сохранить" }}</button>
+</form>
+{% endblock %}

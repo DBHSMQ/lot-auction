@@ -14,6 +14,7 @@ from app.database import get_sessionmaker
 from app.deps import load_user
 from app.errors import BusinessError
 from app.routers.api import router as api_router
+from app.routers.listings_pages import router as listing_pages_router
 from app.routers.pages import render, router as pages_router
 from app.security import new_token
 from app.services.images import resolve_media, upload_root
@@ -30,15 +31,86 @@ async def lifespan(_app: FastAPI):
     yield
 
 
+def _install_openapi(app: FastAPI) -> None:
+    def custom():
+        if app.openapi_schema:
+            return app.openapi_schema
+        from fastapi.openapi.utils import get_openapi
+
+        schema = get_openapi(
+            title=app.title,
+            version=app.version,
+            summary=app.summary,
+            description=app.description,
+            routes=app.routes,
+        )
+        components = schema.setdefault("components", {}).setdefault("schemas", {})
+        components["ListingWrite"] = {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "minLength": 3, "maxLength": 100},
+                "description": {"type": "string", "minLength": 10, "maxLength": 2000},
+                "price": {"type": "integer", "minimum": 1, "maximum": 10000000},
+                "category_id": {"type": "integer"},
+                "city": {"type": "string"},
+                "condition": {"type": "string", "enum": ["new", "used"]},
+            },
+            "required": ["title", "description", "price", "category_id", "city", "condition"],
+        }
+        components["ListingStatusWrite"] = {
+            "type": "object",
+            "properties": {"status": {"type": "string", "enum": ["active", "sold", "archived"]}},
+            "required": ["status"],
+        }
+        listing_body = {
+            "required": True,
+            "content": {
+                "application/json": {"schema": {"$ref": "#/components/schemas/ListingWrite"}},
+                "multipart/form-data": {
+                    "schema": {
+                        "allOf": [
+                            {"$ref": "#/components/schemas/ListingWrite"},
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "photos": {"type": "array", "items": {"type": "string", "format": "binary"}},
+                                },
+                            },
+                        ]
+                    }
+                },
+            },
+        }
+        paths = schema.get("paths", {})
+        post = paths.get("/api/listings", {}).get("post")
+        if post is not None:
+            post["requestBody"] = listing_body
+        patch = paths.get("/api/listings/{listing_id}", {}).get("patch")
+        if patch is not None:
+            patch["requestBody"] = listing_body
+        status_path = paths.get("/api/admin/listings/{listing_id}/status", {}).get("post")
+        if status_path is not None:
+            status_path["requestBody"] = {
+                "required": True,
+                "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ListingStatusWrite"}}},
+            }
+        app.openapi_schema = schema
+        return schema
+
+    app.openapi = custom
+
+
 def create_app() -> FastAPI:
     app = FastAPI(
         title="Лот",
-        summary="Учебный аукцион для автотестов",
-        version="1.0.0",
+        summary="Объявления и учебный аукцион",
+        version="1.1.0",
         lifespan=lifespan,
     )
     app.include_router(api_router)
     app.include_router(pages_router)
+    app.include_router(listing_pages_router)
+    _install_openapi(app)
     app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
 
     @app.middleware("http")

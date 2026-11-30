@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Объявления{% endblock %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">Объявления</p>
+  <h1>Фиксированная цена, без торгов</h1>
+</section>
+<form class="filters filters-board" method="get" action="/listings" data-testid="listing-search-form">
+  <label>Поиск
+    <input name="q" value="{{ q }}" maxlength="100" data-testid="listing-search-input" placeholder="Название, описание или город">
+  </label>
+  <label>Раздел
+    <select name="category" data-testid="listing-category-filter">
+      <option value="">Все разделы</option>
+      {% for group in tree %}
+        <option value="{{ group.category.id }}" {% if category_id == group.category.id|string %}selected{% endif %}>{{ group.category.name }}</option>
+        {% for child in group.children %}
+          <option value="{{ child.id }}" {% if category_id == child.id|string %}selected{% endif %}>{{ group.category.name }} · {{ child.name }}</option>
+        {% endfor %}
+      {% endfor %}
+    </select>
+  </label>
+  <label>Город
+    <select name="city" data-testid="listing-city-filter">
+      <option value="">Все города</option>
+      {% for city in cities %}
+        <option value="{{ city }}" {% if city_value == city %}selected{% endif %}>{{ city }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Цена от
+    <input name="price_from" inputmode="numeric" value="{{ price_from }}" data-testid="listing-price-from">
+  </label>
+  <label>Цена до
+    <input name="price_to" inputmode="numeric" value="{{ price_to }}" data-testid="listing-price-to">
+  </label>
+  <label>Состояние
+    <select name="condition" data-testid="listing-condition-filter">
+      <option value="">Любое</option>
+      <option value="new" {% if condition == 'new' %}selected{% endif %}>Новое</option>
+      <option value="used" {% if condition == 'used' %}selected{% endif %}>Б/у</option>
+    </select>
+  </label>
+  <label>Статус
+    <select name="status" data-testid="listing-status-filter">
+      <option value="active" {% if status == 'active' %}selected{% endif %}>Активные</option>
+      <option value="sold" {% if status == 'sold' %}selected{% endif %}>Проданные</option>
+      <option value="all" {% if status == 'all' %}selected{% endif %}>Активные и проданные</option>
+    </select>
+  </label>
+  <label>Сортировка
+    <select name="sort" data-testid="listing-sort-select">
+      <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Сначала новые</option>
+      <option value="cheapest" {% if sort == 'cheapest' %}selected{% endif %}>Сначала дешевле</option>
+      <option value="expensive" {% if sort == 'expensive' %}selected{% endif %}>Сначала дороже</option>
+    </select>
+  </label>
+  <button type="submit" data-testid="listing-search-submit">Показать</button>
+</form>
+{% if errors.get('q') %}<p class="field-error" data-testid="error-q">{{ errors.q }}</p>{% endif %}
+{% if errors.get('category') %}<p class="field-error" data-testid="error-category">{{ errors.category }}</p>{% endif %}
+{% if errors.get('city') %}<p class="field-error" data-testid="error-city">{{ errors.city }}</p>{% endif %}
+{% if errors.get('price_from') %}<p class="field-error" data-testid="error-price_from">{{ errors.price_from }}</p>{% endif %}
+{% if errors.get('price_to') %}<p class="field-error" data-testid="error-price_to">{{ errors.price_to }}</p>{% endif %}
+{% if errors.get('condition') %}<p class="field-error" data-testid="error-condition">{{ errors.condition }}</p>{% endif %}
+<p class="results" data-testid="listing-results-count" data-total="{{ total }}">{{ total }} в выборке</p>
+{% if listings %}
+  <div class="lot-grid">
+    {% for item in listings %}
+      {% include "partials/listing_card.html" %}
+    {% endfor %}
+  </div>
+{% else %}
+  <p class="empty" data-testid="empty-state">Ничего не найдено. Смените запрос, город или цену.</p>
+{% endif %}
+<nav class="pager" data-testid="listing-pagination">
+  {% if prev_url|default('') %}
+    <a href="{{ prev_url }}" data-testid="listing-page-prev">Назад</a>
+  {% endif %}
+  <span data-testid="listing-page-current" data-page="{{ page }}">Страница {{ page }}</span>
+  {% if next_url|default('') %}
+    <a href="{{ next_url }}" data-testid="listing-page-next">Дальше</a>
+  {% endif %}
+</nav>
+{% endblock %}

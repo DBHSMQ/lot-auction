@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ seller.display_name }}{% endblock %}
+{% block content %}
+<h1 data-testid="seller-name">{{ seller.display_name }}</h1>
+<div class="seller-card" data-testid="seller-contact">
+  {% if user and seller.email %}
+    <p>Контакт: <span data-testid="seller-email">{{ seller.email }}</span></p>
+  {% elif not user %}
+    <p><a href="/login?next=/users/{{ seller.id }}" data-testid="contact-login">Войдите, чтобы увидеть контакт</a></p>
+  {% else %}
+    <p data-testid="seller-blocked">Аккаунт недоступен</p>
+  {% endif %}
+</div>
+<h2>Активные объявления</h2>
+{% if listings %}
+  <div class="lot-grid">
+    {% for item in listings %}
+      {% include "partials/listing_card.html" %}
+    {% endfor %}
+  </div>
+{% else %}
+  <p class="empty" data-testid="empty-state">У продавца нет активных объявлений.</p>
+{% endif %}
+{% endblock %}

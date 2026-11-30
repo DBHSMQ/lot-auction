@@ -1,6 +1,9 @@
 from app import clock
 from app.formatting import format_dt, format_money, format_remaining, isoformat, seconds_left
-from app.models import Bid, Category, Lot, User
+from app.models import Bid, Category, Listing, ListingCategory, Lot, User
+
+CONDITION_LABELS = {"new": "Новое", "used": "Б/у"}
+LISTING_STATUS_LABELS = {"active": "Активно", "sold": "Продано", "archived": "В архиве"}
 
 
 def user_public(user: User) -> dict:
@@ -78,4 +81,62 @@ def lot_public(
         "price_label": "Стартовая цена" if lot.bids_count == 0 else "Текущая цена",
         "leader_name": None if leader is None else leader.user.display_name,
         "leader_id": None if leader is None else leader.user_id,
+    }
+
+
+def listing_category_public(category: ListingCategory) -> dict:
+    return {
+        "id": category.id,
+        "parent_id": category.parent_id,
+        "name": category.name,
+        "slug": category.slug,
+        "is_active": category.is_active,
+        "sort_order": category.sort_order,
+    }
+
+
+def seller_public(user: User, viewer: User | None) -> dict:
+    show_email = viewer is not None and not user.is_blocked
+    return {
+        "id": user.id,
+        "display_name": user.display_name,
+        "email": user.email if show_email else None,
+        "is_blocked": user.is_blocked,
+        "created_at": isoformat(user.created_at),
+        "profile_url": f"/users/{user.id}",
+    }
+
+
+def listing_public(listing: Listing, viewer: User | None, favorited: set[int]) -> dict:
+    images = sorted(listing.images, key=lambda image: (image.position, image.id))
+    urls = [f"/media/{image.stored_name}" for image in images]
+    parent = listing.category.parent
+    return {
+        "id": listing.id,
+        "title": listing.title,
+        "description": listing.description,
+        "price": listing.price,
+        "price_display": format_money(listing.price),
+        "city": listing.city,
+        "condition": listing.condition,
+        "condition_label": CONDITION_LABELS.get(listing.condition, listing.condition),
+        "status": listing.status,
+        "status_label": LISTING_STATUS_LABELS.get(listing.status, listing.status),
+        "category_id": listing.category_id,
+        "category_name": listing.category.name,
+        "category_slug": listing.category.slug,
+        "parent_id": None if parent is None else parent.id,
+        "parent_name": None if parent is None else parent.name,
+        "parent_slug": None if parent is None else parent.slug,
+        "owner_id": listing.owner_id,
+        "owner_name": listing.owner.display_name,
+        "seller": seller_public(listing.owner, viewer),
+        "image_url": urls[0] if urls else None,
+        "image_urls": urls,
+        "image_ids": [image.id for image in images],
+        "photos_count": len(urls),
+        "created_at": isoformat(listing.created_at),
+        "created_at_display": format_dt(listing.created_at),
+        "is_mine": bool(viewer and viewer.id == listing.owner_id),
+        "favorited": listing.id in favorited,
     }

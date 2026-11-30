@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Объявления{% endblock %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">Доска объявлений</p>
+  <h1>Найдите вещь рядом или выставьте свою</h1>
+  <p class="lede">Фиксированная цена, город и продавец. Торги со ставками живут отдельно, в разделе «Аукцион».</p>
+</section>
+<form class="home-search" method="get" action="/listings" data-testid="home-search-form">
+  <label>Что ищете
+    <input name="q" data-testid="home-search-input" maxlength="100" placeholder="Велосипед, телефон, квартира">
+  </label>
+  <label>Город
+    <select name="city" data-testid="home-city">
+      <option value="">Все города</option>
+      {% for city in cities %}
+        <option value="{{ city }}">{{ city }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button class="search-go" type="submit" data-testid="home-search-submit">Найти</button>
+</form>
+<h2>Разделы</h2>
+<div class="category-grid" data-testid="category-grid">
+  {% for group in tree %}
+    <a class="category-tile" href="/listings?category={{ group.category.id }}" data-testid="category-tile" data-slug="{{ group.category.slug }}">
+      <strong>{{ group.category.name }}</strong>
+      <span>{% for child in group.children %}{{ child.name }}{% if not loop.last %} · {% endif %}{% endfor %}</span>
+    </a>
+  {% endfor %}
+</div>
+<div class="section-head">
+  <h2>Свежие объявления</h2>
+  <a href="/listings" data-testid="home-all-listings">Все объявления</a>
+</div>
+<div data-testid="recent-listings">
+  {% if listings %}
+    <div class="lot-grid">
+      {% for item in listings %}
+        {% include "partials/listing_card.html" %}
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="empty" data-testid="empty-state">Объявлений пока нет.</p>
+  {% endif %}
+</div>
+<p class="lede"><a href="/auction" data-testid="home-auction-link">Перейти к аукциону</a> — там лоты со ставками и таймером.</p>
+{% endblock %}

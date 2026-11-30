@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Мои объявления{% endblock %}
+{% block content %}
+<h1>Мои объявления</h1>
+<p><a href="/listings/new" data-testid="my-listings-create">Новое объявление</a></p>
+{% if listings %}
+  <table class="grid-table">
+    <thead><tr><th>Объявление</th><th>Статус</th><th>Цена</th><th>Город</th><th></th></tr></thead>
+    <tbody>
+      {% for item in listings %}
+        <tr data-testid="my-listing-row" data-listing-id="{{ item.id }}" data-status="{{ item.status }}">
+          <td><a href="/listings/{{ item.id }}" data-testid="my-listing-title">{{ item.title }}</a></td>
+          <td data-testid="my-listing-status">{{ item.status_label }}</td>
+          <td data-amount="{{ item.price }}">{{ item.price_display }}</td>
+          <td>{{ item.city }}</td>
+          <td class="inline-actions">
+            <a href="/listings/{{ item.id }}/edit" data-testid="listing-edit">Править</a>
+            {% if item.status != 'sold' %}
+              <form method="post" action="/listings/{{ item.id }}/sold">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="next" value="/my/listings">
+                <button type="submit" data-testid="listing-mark-sold">Продано</button>
+              </form>
+            {% endif %}
+            {% if item.status != 'archived' %}
+              <form method="post" action="/listings/{{ item.id }}/archive">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="next" value="/my/listings">
+                <button type="submit" data-testid="listing-archive">Снять</button>
+              </form>
+            {% endif %}
+            {% if item.status != 'active' %}
+              <form method="post" action="/listings/{{ item.id }}/activate">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="next" value="/my/listings">
+                <button type="submit" data-testid="listing-activate">Вернуть</button>
+              </form>
+            {% endif %}
+            <form method="post" action="/listings/{{ item.id }}/delete">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="next" value="/my/listings">
+              <button type="submit" data-testid="listing-delete">Удалить</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p class="empty" data-testid="empty-state">Вы ещё не публиковали объявления.</p>
+{% endif %}
+{% endblock %}

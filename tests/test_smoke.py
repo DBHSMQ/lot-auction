@@ -297,17 +297,17 @@ def test_seed_catalog_and_admin(client, db):
     again = client.get("/api/testing/snapshot").json()
     assert again["users"][0]["id"] == 1
 
-    page = client.get("/")
+    page = client.get("/auction")
     assert page.status_code == 200
     assert 'data-page="catalog"' in page.text
     assert "Cedar" in page.text
     assert 'data-testid="page-next"' in page.text
-    second = client.get("/?page=2")
+    second = client.get("/auction?page=2")
     assert "Зенит" in second.text
-    found = client.get("/?q=зенит")
+    found = client.get("/auction?q=зенит")
     assert found.text.count('data-testid="lot-card"') == 1
     electronics = next(row for row in snap["categories"] if row["slug"] == "elektronika")
-    filtered = client.get(f"/?category={electronics['id']}")
+    filtered = client.get(f"/auction?category={electronics['id']}")
     assert filtered.text.count('data-testid="lot-card"') == 3
 
     guest = client.get("/api/admin/users")
@@ -370,4 +370,16 @@ def test_alembic_upgrade(tmp_path):
     from sqlalchemy import create_engine, inspect
 
     names = set(inspect(create_engine(url)).get_table_names())
-    assert {"users", "lots", "bids", "watchlist", "categories", "lot_images", "sessions"} <= names
+    assert {
+        "users",
+        "lots",
+        "bids",
+        "watchlist",
+        "categories",
+        "lot_images",
+        "sessions",
+        "listings",
+        "listing_categories",
+        "listing_images",
+        "listing_favorites",
+    } <= names

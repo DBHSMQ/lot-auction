@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}{{ listing.title }}{% endblock %}
+{% block content %}
+<p class="meta">
+  <a href="/listings?category={{ listing.parent_id }}" data-testid="listing-parent">{{ listing.parent_name }}</a>
+  · <a href="/listings?category={{ listing.category_id }}" data-testid="listing-category">{{ listing.category_name }}</a>
+</p>
+<div class="lot-layout">
+  <article>
+    <h1 data-testid="listing-title">{{ listing.title }}</h1>
+    <p class="price-xl" data-testid="listing-price" data-amount="{{ listing.price }}">{{ listing.price_display }}</p>
+    <p>
+      <span class="chip" data-testid="listing-city">{{ listing.city }}</span>
+      <span class="chip" data-testid="listing-condition">{{ listing.condition_label }}</span>
+      <span class="chip" data-testid="listing-status" data-status="{{ listing.status }}">{{ listing.status_label }}</span>
+    </p>
+    {% if listing.image_urls %}
+      <div class="photo-row" data-testid="listing-photos">
+        {% for url in listing.image_urls %}
+          <img src="{{ url }}" alt="" data-testid="listing-photo">
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="placeholder" data-testid="listing-image-placeholder">без фото</p>
+    {% endif %}
+    <p class="prose" data-testid="listing-description">{{ listing.description }}</p>
+  </article>
+  <aside class="bid-panel">
+    <div class="seller-card" data-testid="seller-card">
+      <p class="eyebrow">Продавец</p>
+      <p data-testid="seller-name">{{ listing.owner_name }}</p>
+      <a href="/users/{{ listing.owner_id }}" data-testid="seller-link">Профиль продавца</a>
+      <div data-testid="seller-contact">
+        {% if user and listing.seller.email %}
+          <p>Напишите на <span data-testid="seller-email">{{ listing.seller.email }}</span></p>
+        {% elif not user %}
+          <p><a href="/login?next=/listings/{{ listing.id }}" data-testid="contact-login">Войдите, чтобы увидеть контакт</a></p>
+        {% else %}
+          <p data-testid="seller-blocked">Аккаунт продавца недоступен</p>
+        {% endif %}
+      </div>
+    </div>
+    {% if user and listing.is_mine %}
+      <div class="inline-actions" data-testid="listing-owner-actions">
+        <a href="/listings/{{ listing.id }}/edit" data-testid="listing-edit">Редактировать</a>
+        {% if listing.status != 'sold' %}
+          <form method="post" action="/listings/{{ listing.id }}/sold">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" data-testid="listing-mark-sold">Отметить проданным</button>
+          </form>
+        {% endif %}
+        {% if listing.status != 'archived' %}
+          <form method="post" action="/listings/{{ listing.id }}/archive">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" data-testid="listing-archive">Снять с публикации</button>
+          </form>
+        {% endif %}
+        {% if listing.status != 'active' %}
+          <form method="post" action="/listings/{{ listing.id }}/activate">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" data-testid="listing-activate">Опубликовать снова</button>
+          </form>
+        {% endif %}
+        <form method="post" action="/listings/{{ listing.id }}/delete">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" data-testid="listing-delete">Удалить</button>
+        </form>
+      </div>
+    {% elif user %}
+      <form method="post" action="/favorites/{{ listing.id }}/toggle" data-favorite-form data-listing-id="{{ listing.id }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="next" value="/listings/{{ listing.id }}">
+        <button type="submit" data-testid="favorite-toggle" data-favorited="{{ 'true' if listing.favorited else 'false' }}">
+          {{ "В избранном" if listing.favorited else "В избранное" }}
+        </button>
+      </form>
+    {% else %}
+      <a href="/login?next=/listings/{{ listing.id }}" data-testid="favorite-login">Войдите, чтобы сохранить</a>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

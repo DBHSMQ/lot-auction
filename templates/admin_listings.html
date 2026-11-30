@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Модерация объявлений{% endblock %}
+{% block content %}
+<h1>Объявления</h1>
+<form class="filters" method="get" action="/admin/listings" data-testid="admin-listing-search">
+  <label>Поиск
+    <input name="q" value="{{ q }}" data-testid="admin-listing-q">
+  </label>
+  <label>Статус
+    <select name="status" data-testid="admin-listing-status">
+      <option value="all" {% if status == 'all' %}selected{% endif %}>Все</option>
+      <option value="active" {% if status == 'active' %}selected{% endif %}>Активные</option>
+      <option value="sold" {% if status == 'sold' %}selected{% endif %}>Проданные</option>
+      <option value="archived" {% if status == 'archived' %}selected{% endif %}>Архив</option>
+    </select>
+  </label>
+  <button type="submit" data-testid="admin-listing-submit">Показать</button>
+</form>
+<p data-testid="admin-listing-total" data-total="{{ total }}">{{ total }} в выборке</p>
+<table class="grid-table">
+  <thead><tr><th>Объявление</th><th>Автор</th><th>Статус</th><th>Цена</th><th></th></tr></thead>
+  <tbody>
+    {% for item in listings %}
+      <tr data-testid="admin-listing-row" data-listing-id="{{ item.id }}" data-status="{{ item.status }}">
+        <td><a href="/listings/{{ item.id }}">{{ item.title }}</a></td>
+        <td>{{ item.owner_name }}</td>
+        <td>{{ item.status_label }}</td>
+        <td data-amount="{{ item.price }}">{{ item.price_display }}</td>
+        <td class="inline-actions">
+          {% if item.status != 'archived' %}
+            <form method="post" action="/admin/listings/{{ item.id }}/archive">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" data-testid="admin-listing-archive">В архив</button>
+            </form>
+          {% endif %}
+          {% if item.status != 'sold' %}
+            <form method="post" action="/admin/listings/{{ item.id }}/sold">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" data-testid="admin-listing-sold">Продано</button>
+            </form>
+          {% endif %}
+          {% if item.status != 'active' %}
+            <form method="post" action="/admin/listings/{{ item.id }}/activate">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" data-testid="admin-listing-activate">Вернуть</button>
+            </form>
+          {% endif %}
+          <form method="post" action="/admin/listings/{{ item.id }}/delete">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" data-testid="admin-listing-delete">Удалить</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<nav class="pager">
+  {% if prev_url %}<a href="{{ prev_url }}" data-testid="admin-listing-prev">Назад</a>{% endif %}
+  <span data-testid="admin-listing-page" data-page="{{ page }}">Страница {{ page }}</span>
+  {% if next_url %}<a href="{{ next_url }}" data-testid="admin-listing-next">Дальше</a>{% endif %}
+</nav>
+{% endblock %}

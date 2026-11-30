@@ -103,32 +103,61 @@ def enforce_csrf(request: Request, form_token: object | None = None) -> None:
         raise BusinessError(403, "csrf", CSRF)
 
 
-async def read_body(request: Request) -> tuple[dict, object | None]:
+_FILE_KEYS = {"photos", "photo"}
+_MULTI_KEYS = {"remove_image_ids"}
+
+
+async def _parse_request(request: Request) -> tuple[dict, object | None, list]:
     from app.texts import BAD_JSON
 
     ctype = request.headers.get("content-type", "")
     if "application/json" in ctype:
         raw = await request.body()
         if not raw or not raw.strip():
-            return {}, None
+            return {}, None, []
         try:
             data = json.loads(raw)
         except json.JSONDecodeError as exc:
             raise BusinessError(400, "bad_json", BAD_JSON) from exc
         if not isinstance(data, dict):
             raise BusinessError(400, "bad_json", BAD_JSON)
-        return data, None
+        return data, None, []
     form = await request.form()
     data: dict = {}
     upload = None
+    photos: list = []
     for key, value in form.multi_items():
         if key == "image":
             upload = value
             continue
+        if key in _FILE_KEYS and hasattr(value, "filename"):
+            photos.append(value)
+            continue
         if hasattr(value, "filename"):
             continue
+        if key in _MULTI_KEYS:
+            bucket = data.get(key)
+            if not isinstance(bucket, list):
+                bucket = [] if bucket is None else [bucket]
+            bucket.append(value)
+            data[key] = bucket
+            continue
         data[key] = value
+    return data, upload, photos
+
+
+async def read_body(request: Request) -> tuple[dict, object | None]:
+    data, upload, _photos = await _parse_request(request)
     return data, upload
+
+
+async def read_body_files(request: Request) -> tuple[dict, list]:
+    data, upload, photos = await _parse_request(request)
+    files: list = []
+    if upload is not None:
+        files.append(upload)
+    files.extend(photos)
+    return data, files
 
 
 def parse_bool(raw: object) -> bool | None:

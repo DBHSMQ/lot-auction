@@ -7,6 +7,8 @@
   <li data-testid="stat-lots" data-value="{{ stats.lots }}">Лоты: {{ stats.lots }}</li>
   <li data-testid="stat-bids" data-value="{{ stats.bids }}">Ставки: {{ stats.bids }}</li>
   <li data-testid="stat-active-lots" data-value="{{ stats.active_lots }}">Идут торги: {{ stats.active_lots }}</li>
+  <li data-testid="stat-listings" data-value="{{ stats.listings }}">Объявления: {{ stats.listings }}</li>
+  <li data-testid="stat-active-listings" data-value="{{ stats.active_listings }}">Активные объявления: {{ stats.active_listings }}</li>
 </ul>
-<p><a href="/admin/users" data-testid="admin-users-link">Пользователи</a> · <a href="/admin/categories" data-testid="admin-categories-link">Категории</a></p>
+<p><a href="/admin/users" data-testid="admin-users-link">Пользователи</a> · <a href="/admin/categories" data-testid="admin-categories-link">Категории</a> · <a href="/admin/listings" data-testid="admin-listings-link">Объявления</a></p>
 {% endblock %}
