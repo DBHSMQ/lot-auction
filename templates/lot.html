@@ -9,7 +9,7 @@
     {% if lot.image_url %}
       <img class="lot-photo" src="{{ lot.image_url }}" alt="" data-testid="lot-image">
     {% else %}
-      <div class="lot-photo placeholder" data-testid="lot-image-placeholder">Фото не загружено</div>
+      <div class="lot-photo placeholder" data-testid="lot-image-placeholder">Скоро здесь будет фото</div>
     {% endif %}
     <div class="prose" data-testid="lot-description">{{ lot.description }}</div>
     <section>
@@ -32,7 +32,7 @@
     <p class="price-xl" data-testid="current-price" data-amount="{{ lot.current_price }}">{{ lot.current_price_display }}</p>
     <p>Шаг <span data-testid="bid-step" data-amount="{{ lot.bid_step }}">{{ lot.bid_step_display }}</span></p>
     <p>Минимум следующей <span data-testid="min-bid" data-amount="{{ lot.min_bid }}">{{ lot.min_bid_display }}</span></p>
-    <p data-testid="lot-countdown" data-seconds-left="{{ lot.seconds_left }}">{{ lot.remaining_label }}</p>
+    <p class="time-badge {% if lot.status == 'active' and lot.seconds_left < 3600 %}is-urgent{% endif %}" data-testid="lot-countdown" data-seconds-left="{{ lot.seconds_left }}">{{ lot.remaining_label }}</p>
     <p>Окончание <time data-testid="ends-at" datetime="{{ lot.ends_at }}">{{ lot.ends_at_display }}</time> МСК</p>
     <p data-testid="lot-status" data-status="{{ lot.status }}">{{ lot.status_label }}</p>
     <p data-testid="lot-leader" data-leader-id="{{ lot.leader_id or '' }}">{{ lot.leader_name or "Лидер ещё не определился" }}</p>

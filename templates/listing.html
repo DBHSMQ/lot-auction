@@ -15,9 +15,9 @@
       <span class="chip" data-testid="listing-status" data-status="{{ listing.status }}">{{ listing.status_label }}</span>
     </p>
     {% if listing.image_urls %}
-      <div class="photo-row" data-testid="listing-photos">
+      <div class="gallery" data-testid="listing-photos">
         {% for url in listing.image_urls %}
-          <img src="{{ url }}" alt="" data-testid="listing-photo">
+          <img src="{{ url }}" alt="" data-testid="listing-photo" onerror="this.style.display='none'">
         {% endfor %}
       </div>
     {% else %}
@@ -32,9 +32,9 @@
       <a href="/users/{{ listing.owner_id }}" data-testid="seller-link">Профиль продавца</a>
       <div data-testid="seller-contact">
         {% if user and listing.seller.email %}
-          <p>Напишите на <span data-testid="seller-email">{{ listing.seller.email }}</span></p>
+          <a class="cta" href="mailto:{{ listing.seller.email }}">Написать <span data-testid="seller-email">{{ listing.seller.email }}</span></a>
         {% elif not user %}
-          <p><a href="/login?next=/listings/{{ listing.id }}" data-testid="contact-login">Войдите, чтобы увидеть контакт</a></p>
+          <a class="cta" href="/login?next=/listings/{{ listing.id }}" data-testid="contact-login">Показать контакт</a>
         {% else %}
           <p data-testid="seller-blocked">Аккаунт продавца недоступен</p>
         {% endif %}
@@ -75,7 +75,7 @@
         </button>
       </form>
     {% else %}
-      <a href="/login?next=/listings/{{ listing.id }}" data-testid="favorite-login">Войдите, чтобы сохранить</a>
+      <a class="ghost" href="/login?next=/listings/{{ listing.id }}" data-testid="favorite-login">Войдите, чтобы сохранить</a>
     {% endif %}
   </aside>
 </div>

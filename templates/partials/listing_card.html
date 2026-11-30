@@ -1,28 +1,34 @@
 <article class="lot-card" data-testid="listing-card" data-listing-id="{{ item.id }}" data-status="{{ item.status }}" data-price="{{ item.price }}" data-city="{{ item.city }}" data-condition="{{ item.condition }}">
-  <a class="card-media" href="/listings/{{ item.id }}" data-testid="listing-card-link">
-    {% if item.image_url %}
-      <img src="{{ item.image_url }}" alt="" data-testid="listing-card-image">
-    {% else %}
-      <span class="placeholder" data-testid="listing-image-placeholder">без фото</span>
-    {% endif %}
-  </a>
-  <div class="card-body">
-    <p class="chip" data-testid="listing-card-category">{{ item.parent_name }} · {{ item.category_name }}</p>
-    <h2><a href="/listings/{{ item.id }}" data-testid="listing-card-title">{{ item.title }}</a></h2>
-    <p class="price" data-testid="listing-card-price" data-amount="{{ item.price }}">{{ item.price_display }}</p>
-    <p class="meta">
-      <span data-testid="listing-card-city">{{ item.city }}</span>
-      · <span data-testid="listing-card-condition">{{ item.condition_label }}</span>
-      · <span data-testid="listing-card-status">{{ item.status_label }}</span>
-    </p>
+  <div class="card-top">
+    <a class="card-media" href="/listings/{{ item.id }}" data-testid="listing-card-link">
+      {% if item.image_url %}
+        <img src="{{ item.image_url }}" alt="" data-testid="listing-card-image" onerror="this.style.display='none'">
+      {% else %}
+        <span class="placeholder" data-testid="listing-image-placeholder">без фото</span>
+      {% endif %}
+    </a>
     {% if user and not item.is_mine %}
-      <form method="post" action="/favorites/{{ item.id }}/toggle" data-favorite-form data-listing-id="{{ item.id }}">
+      <form class="heart-form" method="post" action="/favorites/{{ item.id }}/toggle" data-favorite-form data-listing-id="{{ item.id }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
-        <button type="submit" data-testid="favorite-toggle" data-favorited="{{ 'true' if item.favorited else 'false' }}">
+        <button type="submit" data-testid="favorite-toggle" data-favorited="{{ 'true' if item.favorited else 'false' }}" aria-label="{{ 'В избранном' if item.favorited else 'В избранное' }}">
           {{ "В избранном" if item.favorited else "В избранное" }}
         </button>
       </form>
+    {% elif not user %}
+      <a class="heart-guest" href="/login?next={{ request.url.path }}" aria-label="В избранное"></a>
     {% endif %}
+  </div>
+  <div class="card-body">
+    <div class="chips">
+      <p class="chip" data-testid="listing-card-category">{{ item.parent_name }}</p>
+      <p class="chip" data-testid="listing-card-city">{{ item.city }}</p>
+    </div>
+    <h2><a href="/listings/{{ item.id }}" data-testid="listing-card-title">{{ item.title }}</a></h2>
+    <p class="price" data-testid="listing-card-price" data-amount="{{ item.price }}">{{ item.price_display }}</p>
+    <p class="meta">
+      <span data-testid="listing-card-condition">{{ item.condition_label }}</span>
+      · <span data-testid="listing-card-status">{{ item.status_label }}</span>
+    </p>
   </div>
 </article>

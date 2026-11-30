@@ -41,6 +41,50 @@ def solid_png(width: int, height: int, rgb: tuple[int, int, int]) -> bytes:
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
 
 
+def cover_png(seed: int) -> bytes:
+    """Обложка сида: градиент и простая форма, без внешних библиотек."""
+
+    width, height = 640, 420
+    palettes = (
+        ((255, 228, 214), (244, 168, 138), (232, 176, 64), (27, 45, 92)),
+        ((214, 240, 230), (126, 196, 174), (232, 176, 64), (24, 92, 78)),
+        ((255, 236, 196), (244, 196, 96), (27, 45, 92), (232, 176, 64)),
+        ((214, 224, 244), (156, 176, 214), (232, 176, 64), (36, 58, 110)),
+        ((255, 220, 214), (232, 140, 132), (27, 45, 92), (255, 214, 120)),
+        ((206, 232, 224), (112, 176, 164), (27, 45, 92), (255, 196, 96)),
+    )
+    top, bottom, blob, ink = palettes[seed % len(palettes)]
+    cx = 220 + (seed % 5) * 28
+    cy = 168 + (seed % 3) * 16
+    radius = 108
+    rows: list[bytes] = []
+    for y in range(height):
+        blend = y / (height - 1)
+        bg = tuple(int(top[channel] * (1 - blend) + bottom[channel] * blend) for channel in range(3))
+        row = bytearray(bytes(bg) * width)
+        dy = y - cy
+        if abs(dy) <= radius:
+            span = int((radius * radius - dy * dy) ** 0.5)
+            x0 = max(0, cx - span)
+            x1 = min(width, cx + span + 1)
+            row[x0 * 3 : x1 * 3] = bytes(blob) * (x1 - x0)
+        if 300 <= y <= 338:
+            row[150 * 3 : 490 * 3] = bytes(ink) * 340
+        rows.append(b"\x00" + bytes(row))
+    raw = b"".join(rows)
+
+    def chunk(tag: bytes, payload: bytes) -> bytes:
+        return (
+            struct.pack(">I", len(payload))
+            + tag
+            + payload
+            + struct.pack(">I", zlib.crc32(tag + payload) & 0xFFFFFFFF)
+        )
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b"")
+
+
 async def read_upload(upload: object | None) -> tuple[bytes, str] | None:
     if upload is None or not getattr(upload, "filename", None):
         return None

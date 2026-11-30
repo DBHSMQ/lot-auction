@@ -13,7 +13,7 @@
   <meta property="og:image" content="{{ request.base_url }}static/og-image.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,680&family=Outfit:wght@400;500;650&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/css/app.css">
 </head>
 <body
@@ -29,15 +29,15 @@
   <header class="site-header">
     <div class="bar">
       <a class="logo" href="/" data-testid="site-logo">
-        <img src="/static/logo.png" width="71" height="40" alt="Лот">
+        <img src="/static/logo.png" width="92" height="52" alt="Лот">
       </a>
       <button class="nav-toggle" type="button" data-testid="nav-toggle" aria-expanded="false">Меню</button>
+      <a class="cta header-cta" href="/listings/new" data-testid="nav-create-listing">Разместить</a>
       <nav class="nav" data-testid="nav">
-        <a href="/listings" data-testid="nav-listings">Объявления</a>
-        <a href="/auction" data-testid="nav-auction">Аукцион</a>
-        <a href="/rules" data-testid="nav-rules">Правила</a>
+        <a class="{% if page_id in ['home', 'listings', 'listing', 'listing-new', 'listing-edit', 'my-listings', 'favorites', 'seller'] %}is-active{% endif %}" href="/listings" data-testid="nav-listings">Объявления</a>
+        <a class="{% if page_id in ['catalog', 'lot', 'lot-new', 'lot-edit', 'my-lots', 'my-bids', 'watchlist'] %}is-active{% endif %}" href="/auction" data-testid="nav-auction">Аукцион</a>
+        <a class="{% if page_id == 'rules' %}is-active{% endif %}" href="/rules" data-testid="nav-rules">Правила</a>
         {% if user %}
-          <a href="/listings/new" data-testid="nav-create-listing">Новое объявление</a>
           <a href="/my/listings" data-testid="nav-my-listings">Мои объявления</a>
           <a href="/favorites" data-testid="nav-favorites">Избранные объявления</a>
           <a href="/lots/new" data-testid="nav-create-lot">Новый лот</a>
@@ -65,7 +65,7 @@
   <footer class="site-footer">
     <p>Учебный стенд «Лот»: доска объявлений и отдельный аукцион. Оплата не подключена.</p>
     <p><a href="/docs" data-testid="api-docs-link">Документация API</a> · <a href="/rules">Правила границ</a></p>
-    <p data-testid="app-version">версия 1.1.0</p>
+    <p data-testid="app-version">версия 1.2.0</p>
   </footer>
   <div data-testid="toast-container" class="toasts" aria-live="polite">
     {% if flash %}

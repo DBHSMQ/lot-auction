@@ -17,8 +17,8 @@ from app.models import (
     WatchItem,
 )
 from app.security import hash_password, normalize_text, slugify
-from app.services.images import clear_upload_dir, solid_png, write_image_bytes
-from app.services.listing_seed import LISTING_FAVORITES, LISTING_TREE, LISTINGS, PHOTO_RGB
+from app.services.images import clear_upload_dir, cover_png, write_image_bytes
+from app.services.listing_seed import LISTING_FAVORITES, LISTING_TREE, LISTINGS
 
 USERS = (
     ("admin@test.local", "Admin12345", "Администратор", "admin", False),
@@ -311,8 +311,8 @@ def seed(db: Session) -> None:
                 created_at=moment - timedelta(hours=2) + timedelta(minutes=offset),
             )
         )
-    for lot_no, rgb in IMAGE_LOTS.items():
-        stored, size = write_image_bytes(solid_png(64, 48, rgb), "image/png")
+    for lot_no in range(1, len(lots) + 1):
+        stored, size = write_image_bytes(cover_png(lot_no + 20), "image/png")
         db.add(
             LotImage(
                 lot_id=lots[lot_no - 1].id,
@@ -375,10 +375,8 @@ def seed(db: Session) -> None:
         db.add(listing)
         listings.append(listing)
     db.flush()
-    for index, row in enumerate(LISTINGS, start=1):
-        if not row[8]:
-            continue
-        stored, size = write_image_bytes(solid_png(64, 48, PHOTO_RGB[index]), "image/png")
+    for index, _row in enumerate(LISTINGS, start=1):
+        stored, size = write_image_bytes(cover_png(index), "image/png")
         db.add(
             ListingImage(
                 listing_id=listings[index - 1].id,

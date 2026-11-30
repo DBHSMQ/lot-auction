@@ -3,12 +3,12 @@
 {% block content %}
 <section class="hero">
   <p class="eyebrow">Доска объявлений</p>
-  <h1>Найдите вещь рядом или выставьте свою</h1>
+  <h1>Найдите вещь рядом</h1>
   <p class="lede">Фиксированная цена, город и продавец. Торги со ставками живут отдельно, в разделе «Аукцион».</p>
 </section>
 <form class="home-search" method="get" action="/listings" data-testid="home-search-form">
   <label>Что ищете
-    <input name="q" data-testid="home-search-input" maxlength="100" placeholder="Велосипед, телефон, квартира">
+    <input name="q" data-testid="home-search-input" maxlength="100" placeholder="Что ищете?">
   </label>
   <label>Город
     <select name="city" data-testid="home-city">
@@ -24,6 +24,7 @@
 <div class="category-grid" data-testid="category-grid">
   {% for group in tree %}
     <a class="category-tile" href="/listings?category={{ group.category.id }}" data-testid="category-tile" data-slug="{{ group.category.slug }}">
+      {% include "partials/category_icon.html" %}
       <strong>{{ group.category.name }}</strong>
       <span>{% for child in group.children %}{{ child.name }}{% if not loop.last %} · {% endif %}{% endfor %}</span>
     </a>

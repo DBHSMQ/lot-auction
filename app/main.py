@@ -136,6 +136,10 @@ def create_app() -> FastAPI:
             response.delete_cookie(FLASH_COOKIE, path="/")
         return response
 
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon():
+        return FileResponse(ROOT / "static" / "favicon.ico")
+
     @app.get("/media/{name}", include_in_schema=False)
     def media(name: str):
         path = resolve_media(name)

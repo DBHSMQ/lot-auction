@@ -30,6 +30,9 @@ def test_health_and_rules(client):
     assert 'href="/static/favicon.ico"' in home.text
     assert 'href="/static/favicon-32.png"' in home.text
     assert 'href="/static/apple-touch-icon.png"' in home.text
+    root_icon = client.get("/favicon.ico")
+    assert root_icon.status_code == 200
+    assert root_icon.content[:4] == b"\x00\x00\x01\x00" or len(root_icon.content) > 100
     for path in ("/static/logo.png", "/static/favicon.ico", "/static/favicon-32.png", "/static/apple-touch-icon.png", "/static/og-image.png"):
         asset = client.get(path)
         assert asset.status_code == 200, path
