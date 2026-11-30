@@ -23,6 +23,17 @@ def test_health_and_rules(client):
     health = client.get("/api/health")
     assert health.status_code == 200
     assert health.json()["database"] == "ok"
+    home = client.get("/")
+    assert '<a class="logo" href="/" data-testid="site-logo">' in home.text
+    assert 'src="/static/logo.png"' in home.text
+    assert 'alt="Лот"' in home.text
+    assert 'href="/static/favicon.ico"' in home.text
+    assert 'href="/static/favicon-32.png"' in home.text
+    assert 'href="/static/apple-touch-icon.png"' in home.text
+    for path in ("/static/logo.png", "/static/favicon.ico", "/static/favicon-32.png", "/static/apple-touch-icon.png", "/static/og-image.png"):
+        asset = client.get(path)
+        assert asset.status_code == 200, path
+        assert len(asset.content) > 100
     page = client.get("/rules")
     assert page.status_code == 200
     assert 'data-testid="rule-price"' in page.text

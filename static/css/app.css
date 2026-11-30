@@ -36,8 +36,8 @@ h1, h2 { font-family: var(--serif); font-weight: 560; letter-spacing: -0.03em; }
   border: 1px solid var(--line); background: var(--paper-2); box-shadow: var(--shadow);
   padding: 0.7rem 0.9rem;
 }
-.logo { display: flex; align-items: center; gap: 0.55rem; text-decoration: none; font-family: var(--serif); font-size: 1.6rem; }
-.mark { width: 0.9rem; height: 1.3rem; background: var(--accent); display: inline-block; transform: skewX(-12deg); }
+.logo { display: flex; align-items: center; flex: 0 0 auto; line-height: 0; text-decoration: none; }
+.logo img { height: 40px; width: auto; max-width: 46vw; }
 .nav { display: flex; flex-wrap: wrap; gap: 0.7rem 1rem; margin-left: auto; align-items: center; }
 .nav a, .nav button, button, .button {
   font: inherit; background: transparent; border: 0; padding: 0; cursor: pointer; text-decoration: none;

@@ -5,7 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>{% block title %}Лот{% endblock %} — объявления и аукцион</title>
-  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/favicon.ico" sizes="any">
+  <link rel="icon" href="/static/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" sizes="180x180">
+  <meta property="og:title" content="Лот — объявления и аукцион">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="{{ request.base_url }}static/og-image.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,680&family=Outfit:wght@400;500;650&display=swap" rel="stylesheet">
@@ -23,9 +28,8 @@
   <a class="skip" href="#content">К содержимому</a>
   <header class="site-header">
     <div class="bar">
-      <a class="logo" href="/" data-testid="nav-home">
-        <span class="mark" aria-hidden="true"></span>
-        Лот
+      <a class="logo" href="/" data-testid="site-logo">
+        <img src="/static/logo.png" width="71" height="40" alt="Лот">
       </a>
       <button class="nav-toggle" type="button" data-testid="nav-toggle" aria-expanded="false">Меню</button>
       <nav class="nav" data-testid="nav">
