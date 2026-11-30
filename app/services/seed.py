@@ -1,4 +1,5 @@
 from datetime import timedelta
+from pathlib import Path
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -231,6 +232,23 @@ BIDS = (
     (16, 2, 4600),
 )
 
+SEED_DIR = Path(__file__).resolve().parents[2] / "static" / "seed"
+
+
+def seed_photo_paths(kind: str, number: int) -> list[Path]:
+    folder = SEED_DIR / kind
+    stem = f"{number:02d}"
+    paths: list[Path] = []
+    main = folder / f"{stem}.jpg"
+    if main.is_file():
+        paths.append(main)
+    for extra in range(2, 5):
+        extra_path = folder / f"{stem}-{extra}.jpg"
+        if extra_path.is_file():
+            paths.append(extra_path)
+    return paths
+
+
 IMAGE_LOTS = {
     1: (92, 64, 48),
     4: (36, 92, 78),
@@ -312,16 +330,29 @@ def seed(db: Session) -> None:
             )
         )
     for lot_no in range(1, len(lots) + 1):
-        stored, size = write_image_bytes(cover_png(lot_no + 20), "image/png")
-        db.add(
-            LotImage(
-                lot_id=lots[lot_no - 1].id,
-                stored_name=stored,
-                content_type="image/png",
-                size_bytes=size,
-                created_at=moment,
+        photos = seed_photo_paths("lots", lot_no)
+        if photos:
+            photo = photos[0]
+            db.add(
+                LotImage(
+                    lot_id=lots[lot_no - 1].id,
+                    stored_name=f"seed/lots/{photo.name}",
+                    content_type="image/jpeg",
+                    size_bytes=photo.stat().st_size,
+                    created_at=moment,
+                )
             )
-        )
+        else:
+            stored, size = write_image_bytes(cover_png(lot_no + 20), "image/png")
+            db.add(
+                LotImage(
+                    lot_id=lots[lot_no - 1].id,
+                    stored_name=stored,
+                    content_type="image/png",
+                    size_bytes=size,
+                    created_at=moment,
+                )
+            )
     db.add(WatchItem(user_id=users[1].id, lot_id=lots[14].id, created_at=moment))
     db.add(WatchItem(user_id=users[2].id, lot_id=lots[1].id, created_at=moment))
     db.add(WatchItem(user_id=users[2].id, lot_id=lots[7].id, created_at=moment))
@@ -376,17 +407,31 @@ def seed(db: Session) -> None:
         listings.append(listing)
     db.flush()
     for index, _row in enumerate(LISTINGS, start=1):
-        stored, size = write_image_bytes(cover_png(index), "image/png")
-        db.add(
-            ListingImage(
-                listing_id=listings[index - 1].id,
-                stored_name=stored,
-                content_type="image/png",
-                size_bytes=size,
-                position=1,
-                created_at=moment,
+        photos = seed_photo_paths("listings", index)
+        if not photos:
+            stored, size = write_image_bytes(cover_png(index), "image/png")
+            db.add(
+                ListingImage(
+                    listing_id=listings[index - 1].id,
+                    stored_name=stored,
+                    content_type="image/png",
+                    size_bytes=size,
+                    position=1,
+                    created_at=moment,
+                )
             )
-        )
+            continue
+        for position, photo in enumerate(photos, start=1):
+            db.add(
+                ListingImage(
+                    listing_id=listings[index - 1].id,
+                    stored_name=f"seed/listings/{photo.name}",
+                    content_type="image/jpeg",
+                    size_bytes=photo.stat().st_size,
+                    position=position,
+                    created_at=moment,
+                )
+            )
     for user_index, listing_numbers in LISTING_FAVORITES:
         for listing_no in listing_numbers:
             db.add(

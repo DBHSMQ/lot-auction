@@ -37,6 +37,12 @@ def test_seed_keeps_auction_and_adds_listings(client):
     assert len(LISTINGS) >= 30
     assert len(snap["listings"]) == len(LISTINGS) == 36
     assert snap["listings"][0]["title"] == "Toyota Camry 2018, белый седан"
+    camry = client.get("/api/listings/1").json()
+    assert camry["image_url"].startswith("/static/seed/listings/")
+    assert client.get(camry["image_url"]).status_code == 200
+    zenit = client.get("/api/lots/1").json()
+    assert zenit["image_url"].startswith("/static/seed/lots/")
+    assert len(camry["image_urls"]) >= 2
     assert snap["listings"][0]["price"] == 1850000
     assert sum(row["status"] == "active" for row in snap["listings"]) == 32
     roots = [row for row in snap["listing_categories"] if row["parent_id"] is None]

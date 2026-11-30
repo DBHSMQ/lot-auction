@@ -75,7 +75,7 @@ def lot_public(
         "created_at": isoformat(lot.created_at),
         "seconds_left": left,
         "remaining_label": "Завершён" if lot.status != "active" else format_remaining(left),
-        "image_url": f"/media/{lot.image.stored_name}" if lot.image else None,
+        "image_url": stored_url(lot.image.stored_name) if lot.image else None,
         "is_mine": bool(viewer and viewer.id == lot.owner_id),
         "watching": lot.id in watching,
         "price_label": "Стартовая цена" if lot.bids_count == 0 else "Текущая цена",
@@ -107,9 +107,17 @@ def seller_public(user: User, viewer: User | None) -> dict:
     }
 
 
+def stored_url(name: str | None) -> str | None:
+    if not name:
+        return None
+    if name.startswith("seed/"):
+        return f"/static/{name}"
+    return f"/media/{name}"
+
+
 def listing_public(listing: Listing, viewer: User | None, favorited: set[int]) -> dict:
     images = sorted(listing.images, key=lambda image: (image.position, image.id))
-    urls = [f"/media/{image.stored_name}" for image in images]
+    urls = [stored_url(image.stored_name) for image in images]
     parent = listing.category.parent
     return {
         "id": listing.id,
