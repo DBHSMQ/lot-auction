@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Админка{% endblock %}
+{% block content %}
+<h1>Админка</h1>
+<ul class="stats">
+  <li data-testid="stat-users" data-value="{{ stats.users }}">Пользователи: {{ stats.users }}</li>
+  <li data-testid="stat-lots" data-value="{{ stats.lots }}">Лоты: {{ stats.lots }}</li>
+  <li data-testid="stat-bids" data-value="{{ stats.bids }}">Ставки: {{ stats.bids }}</li>
+  <li data-testid="stat-active-lots" data-value="{{ stats.active_lots }}">Идут торги: {{ stats.active_lots }}</li>
+</ul>
+<p><a href="/admin/users" data-testid="admin-users-link">Пользователи</a> · <a href="/admin/categories" data-testid="admin-categories-link">Категории</a></p>
+{% endblock %}

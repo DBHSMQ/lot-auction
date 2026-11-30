@@ -1,0 +1,159 @@
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+from urllib.parse import quote
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.config import get_settings
+from app.database import get_sessionmaker
+from app.deps import load_user
+from app.errors import BusinessError
+from app.routers.api import router as api_router
+from app.routers.pages import render, router as pages_router
+from app.security import new_token
+from app.services.images import resolve_media, upload_root
+from app.texts import NOT_FOUND, SERVER_ERROR, VALIDATION
+from app.web import CSRF_COOKIE, FLASH_COOKIE, SESSION_COOKIE, json_error, read_flash, redirect
+
+logger = logging.getLogger("lot")
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    upload_root()
+    yield
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title="Лот",
+        summary="Учебный аукцион для автотестов",
+        version="1.0.0",
+        lifespan=lifespan,
+    )
+    app.include_router(api_router)
+    app.include_router(pages_router)
+    app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
+
+    @app.middleware("http")
+    async def context_middleware(request: Request, call_next):
+        token = request.cookies.get(CSRF_COOKIE)
+        request.state.csrf_fresh = not bool(token)
+        request.state.csrf_token = token or new_token()
+        request.state.flash = read_flash(request.cookies.get(FLASH_COOKIE))
+        request.state.drop_session = False
+        request.state.keep_flash = False
+        response = await call_next(request)
+        if request.state.csrf_fresh:
+            response.set_cookie(
+                CSRF_COOKIE,
+                request.state.csrf_token,
+                max_age=7 * 24 * 3600,
+                path="/",
+                samesite="lax",
+            )
+        if getattr(request.state, "drop_session", False):
+            response.delete_cookie(SESSION_COOKIE, path="/")
+        if request.cookies.get(FLASH_COOKIE) and not getattr(request.state, "keep_flash", False):
+            response.delete_cookie(FLASH_COOKIE, path="/")
+        return response
+
+    @app.get("/media/{name}", include_in_schema=False)
+    def media(name: str):
+        path = resolve_media(name)
+        if path is None:
+            raise HTTPException(status_code=404, detail=NOT_FOUND)
+        return FileResponse(path)
+
+    def viewer(request: Request):
+        try:
+            db = get_sessionmaker()()
+        except Exception:
+            return None
+        try:
+            return load_user(request, db)
+        except Exception:
+            logger.exception("Не удалось прочитать сессию для страницы ошибки")
+            return None
+        finally:
+            db.close()
+
+    @app.exception_handler(BusinessError)
+    async def business_error(request: Request, exc: BusinessError):
+        if request.url.path.startswith("/api"):
+            return json_error(exc)
+        if exc.status_code == 401:
+            return redirect(request, "/login?next=" + quote(request.url.path, safe="/"))
+        return render(
+            request,
+            "error.html",
+            exc.status_code,
+            page_id="error",
+            user=viewer(request),
+            code=exc.status_code,
+            message=exc.detail,
+        )
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, exc: StarletteHTTPException):
+        detail = exc.detail if isinstance(exc.detail, str) else NOT_FOUND
+        if request.url.path.startswith("/api"):
+            return JSONResponse(
+                {"code": "not_found" if exc.status_code == 404 else "http_error", "detail": detail, "fields": {}, "meta": {}},
+                status_code=exc.status_code,
+            )
+        return render(
+            request,
+            "error.html",
+            exc.status_code,
+            page_id="error",
+            user=viewer(request),
+            code=exc.status_code,
+            message=detail if exc.status_code != 404 else "Такой страницы нет",
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, _exc: RequestValidationError):
+        if request.url.path.startswith("/api"):
+            return JSONResponse(
+                {"code": "validation_error", "detail": VALIDATION, "fields": {}, "meta": {}},
+                status_code=422,
+            )
+        return render(
+            request,
+            "error.html",
+            422,
+            page_id="error",
+            user=viewer(request),
+            code=422,
+            message=VALIDATION,
+        )
+
+    @app.exception_handler(Exception)
+    async def unexpected(request: Request, exc: Exception):
+        logger.exception("Необработанная ошибка: %s", exc)
+        if request.url.path.startswith("/api"):
+            return JSONResponse(
+                {"code": "server_error", "detail": SERVER_ERROR, "fields": {}, "meta": {}},
+                status_code=500,
+            )
+        return render(
+            request,
+            "error.html",
+            500,
+            page_id="error",
+            user=None,
+            code=500,
+            message=SERVER_ERROR,
+        )
+
+    return app
+
+
+app = create_app()

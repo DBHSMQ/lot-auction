@@ -1,0 +1,27 @@
+<article class="lot-card" data-testid="lot-card" data-lot-id="{{ lot.id }}" data-status="{{ lot.status }}">
+  <a class="card-media" href="/lots/{{ lot.id }}" data-testid="lot-card-link">
+    {% if lot.image_url %}
+      <img src="{{ lot.image_url }}" alt="" data-testid="lot-card-image">
+    {% else %}
+      <span class="placeholder" data-testid="lot-image-placeholder">без фото</span>
+    {% endif %}
+  </a>
+  <div class="card-body">
+    <p class="chip" data-testid="lot-card-category">{{ lot.category_name }}</p>
+    <h2><a href="/lots/{{ lot.id }}" data-testid="lot-card-title">{{ lot.title }}</a></h2>
+    <p class="price" data-testid="lot-card-price" data-amount="{{ lot.current_price }}">{{ lot.current_price_display }}</p>
+    <p class="meta">
+      <span data-testid="lot-card-countdown" data-seconds-left="{{ lot.seconds_left }}">{{ lot.remaining_label }}</span>
+      · <span data-testid="lot-card-bids" data-count="{{ lot.bids_count }}">{{ lot.bids_count|bids_label }}</span>
+    </p>
+    {% if user and not lot.is_mine %}
+      <form method="post" action="/watchlist/{{ lot.id }}/toggle" data-watch-form data-lot-id="{{ lot.id }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+        <button type="submit" data-testid="watch-toggle" data-watching="{{ 'true' if lot.watching else 'false' }}">
+          {{ "В избранном" if lot.watching else "В избранное" }}
+        </button>
+      </form>
+    {% endif %}
+  </div>
+</article>

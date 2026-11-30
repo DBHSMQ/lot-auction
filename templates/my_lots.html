@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Мои лоты{% endblock %}
+{% block content %}
+<h1>Мои лоты</h1>
+{% if lots %}
+  <table class="grid-table">
+    <thead><tr><th>Лот</th><th>Статус</th><th>Цена</th><th>Ставки</th><th></th></tr></thead>
+    <tbody>
+      {% for lot in lots %}
+        <tr data-testid="my-lot-row" data-lot-id="{{ lot.id }}">
+          <td><a href="/lots/{{ lot.id }}">{{ lot.title }}</a></td>
+          <td>{{ lot.status_label }}</td>
+          <td data-amount="{{ lot.current_price }}">{{ lot.current_price_display }}</td>
+          <td>{{ lot.bids_count }}</td>
+          <td>
+            {% if lot.status == 'active' %}
+              <a href="/lots/{{ lot.id }}/edit" data-testid="lot-edit">Править</a>
+            {% endif %}
+            <form method="post" action="/lots/{{ lot.id }}/delete">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" data-testid="lot-delete">Удалить</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p class="empty" data-testid="empty-state">Вы ещё ничего не выставляли.</p>
+{% endif %}
+{% endblock %}

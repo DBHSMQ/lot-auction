@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Пользователи{% endblock %}
+{% block content %}
+<h1>Пользователи</h1>
+<form method="get" action="/admin/users">
+  <label>Email
+    <input name="q" value="{{ q }}" data-testid="admin-user-search">
+  </label>
+  <button type="submit">Найти</button>
+</form>
+{% if errors.get('q') %}<p class="field-error" data-testid="error-q">{{ errors.q }}</p>{% endif %}
+<table class="grid-table">
+  <thead><tr><th>Email</th><th>Имя</th><th>Роль</th><th></th></tr></thead>
+  <tbody>
+    {% for row in users %}
+      <tr data-testid="user-row" data-user-id="{{ row.id }}" data-email="{{ row.email }}" data-blocked="{{ 'true' if row.is_blocked else 'false' }}">
+        <td>{{ row.email }}</td>
+        <td>{{ row.display_name }}</td>
+        <td>{{ row.role }}</td>
+        <td>
+          {% if row.id == user.id %}
+            <span data-testid="user-self">Это вы</span>
+          {% elif row.role == 'admin' %}
+            <span data-testid="user-admin-label">Администратор</span>
+          {% elif row.is_blocked %}
+            <form method="post" action="/admin/users/{{ row.id }}/unblock">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" data-testid="user-unblock">Разблокировать</button>
+            </form>
+          {% else %}
+            <form method="post" action="/admin/users/{{ row.id }}/block">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" data-testid="user-block">Заблокировать</button>
+            </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

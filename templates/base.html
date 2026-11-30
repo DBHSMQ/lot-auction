@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{% block title %}Лот{% endblock %} — аукцион</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,680&family=Outfit:wght@400;500;650&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body
+  data-testid="app"
+  data-page="{{ page_id }}"
+  data-role="{{ user.role if user else 'guest' }}"
+  data-user-id="{{ user.id if user else '' }}"
+  {% if lot is defined and lot %}data-lot-id="{{ lot.id }}" data-ends-at="{{ lot.ends_at }}"{% endif %}
+  data-poll-ms="{{ poll_ms }}"
+>
+  <a class="skip" href="#content">К содержимому</a>
+  <header class="site-header">
+    <div class="bar">
+      <a class="logo" href="/" data-testid="nav-catalog">
+        <span class="mark" aria-hidden="true"></span>
+        Лот
+      </a>
+      <button class="nav-toggle" type="button" data-testid="nav-toggle" aria-expanded="false">Меню</button>
+      <nav class="nav" data-testid="nav">
+        <a href="/rules" data-testid="nav-rules">Правила</a>
+        {% if user %}
+          <a href="/lots/new" data-testid="nav-create-lot">Новый лот</a>
+          <a href="/my/lots" data-testid="nav-my-lots">Мои лоты</a>
+          <a href="/my/bids" data-testid="nav-my-bids">Мои ставки</a>
+          <a href="/watchlist" data-testid="nav-watchlist">Избранное</a>
+          {% if user.role == 'admin' %}
+            <a href="/admin" data-testid="nav-admin">Админка</a>
+          {% endif %}
+          <a href="/profile" data-testid="nav-profile"><span data-testid="nav-user">{{ user.display_name }}</span></a>
+          <form method="post" action="/logout">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" data-testid="nav-logout">Выйти</button>
+          </form>
+        {% else %}
+          <a href="/login" data-testid="nav-login">Войти</a>
+          <a href="/register" data-testid="nav-register">Регистрация</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+  <main id="content">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">
+    <p>Учебный стенд «Лот» для автотестов. Торги учебные, оплата не подключена.</p>
+    <p><a href="/docs" data-testid="api-docs-link">Документация API</a> · <a href="/rules">Правила границ</a></p>
+    <p data-testid="app-version">версия 1.0.0</p>
+  </footer>
+  <div data-testid="toast-container" class="toasts" aria-live="polite">
+    {% if flash %}
+      <div class="toast" data-testid="toast" data-variant="{{ flash.variant }}" role="status">{{ flash.message }}</div>
+    {% endif %}
+  </div>
+  <script src="/static/js/app.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,81 @@
+from app import clock
+from app.formatting import format_dt, format_money, format_remaining, isoformat, seconds_left
+from app.models import Bid, Category, Lot, User
+
+
+def user_public(user: User) -> dict:
+    return {
+        "id": user.id,
+        "email": user.email,
+        "display_name": user.display_name,
+        "role": user.role,
+        "is_blocked": user.is_blocked,
+        "created_at": isoformat(user.created_at),
+    }
+
+
+def category_public(category: Category) -> dict:
+    return {
+        "id": category.id,
+        "name": category.name,
+        "slug": category.slug,
+        "is_active": category.is_active,
+    }
+
+
+def bid_public(bid: Bid, viewer: User | None) -> dict:
+    return {
+        "id": bid.id,
+        "lot_id": bid.lot_id,
+        "user_id": bid.user_id,
+        "bidder_name": bid.user.display_name,
+        "amount": bid.amount,
+        "amount_display": format_money(bid.amount),
+        "created_at": isoformat(bid.created_at),
+        "created_at_display": format_dt(bid.created_at),
+        "is_mine": bool(viewer and viewer.id == bid.user_id),
+    }
+
+
+def lot_public(
+    lot: Lot,
+    viewer: User | None,
+    watching: set[int],
+    leader: Bid | None = None,
+) -> dict:
+    moment = clock.now()
+    left = 0 if lot.status != "active" else seconds_left(lot.ends_at, moment)
+    minimum = lot.current_price + lot.bid_step
+    return {
+        "id": lot.id,
+        "title": lot.title,
+        "description": lot.description,
+        "category_id": lot.category_id,
+        "category_name": lot.category.name,
+        "category_slug": lot.category.slug,
+        "owner_id": lot.owner_id,
+        "owner_name": lot.owner.display_name,
+        "start_price": lot.start_price,
+        "bid_step": lot.bid_step,
+        "current_price": lot.current_price,
+        "min_bid": minimum,
+        "current_price_display": format_money(lot.current_price),
+        "min_bid_display": format_money(minimum),
+        "start_price_display": format_money(lot.start_price),
+        "bid_step_display": format_money(lot.bid_step),
+        "bids_count": lot.bids_count,
+        "duration_hours": lot.duration_hours,
+        "status": lot.status,
+        "status_label": "Идут торги" if lot.status == "active" else "Завершён",
+        "ends_at": isoformat(lot.ends_at),
+        "ends_at_display": format_dt(lot.ends_at),
+        "created_at": isoformat(lot.created_at),
+        "seconds_left": left,
+        "remaining_label": "Завершён" if lot.status != "active" else format_remaining(left),
+        "image_url": f"/media/{lot.image.stored_name}" if lot.image else None,
+        "is_mine": bool(viewer and viewer.id == lot.owner_id),
+        "watching": lot.id in watching,
+        "price_label": "Стартовая цена" if lot.bids_count == 0 else "Текущая цена",
+        "leader_name": None if leader is None else leader.user.display_name,
+        "leader_id": None if leader is None else leader.user_id,
+    }

@@ -1,0 +1,33 @@
+# Публикация без GitHub: fly deploy из этой папки.
+# Имя приложения глобальное — замените, если lot-auction уже занято.
+
+app = "lot-auction"
+primary_region = "ams"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8080"
+  SEED_ON_START = "1"
+  ENABLE_TEST_ENDPOINTS = "1"
+  UPLOAD_DIR = "/app/data/uploads"
+  PROFILE_SAVE_DELAY_MS = "1000"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "40s"
+    method = "GET"
+    path = "/api/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

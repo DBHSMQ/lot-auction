@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Вход{% endblock %}
+{% block content %}
+<h1>Вход</h1>
+<p class="lede">Пять неверных паролей по одному email запирают вход на 15 минут.</p>
+{% if form_error %}<p class="form-error" data-testid="login-error">{{ form_error }}</p>{% endif %}
+<form method="post" action="/login" novalidate data-testid="login-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" data-testid="csrf-token">
+  <input type="hidden" name="next" value="{{ next_url }}">
+  <label>Email
+    <input name="email" type="email" autocomplete="username" value="{{ values.email }}" data-testid="login-email">
+  </label>
+  {% if errors.get('email') %}<p class="field-error" data-testid="error-email">{{ errors.email }}</p>{% endif %}
+  <label>Пароль
+    <input name="password" type="password" autocomplete="current-password" data-testid="login-password">
+  </label>
+  {% if errors.get('password') %}<p class="field-error" data-testid="error-password">{{ errors.password }}</p>{% endif %}
+  <button type="submit" data-testid="login-submit">Войти</button>
+</form>
+<p>Нет аккаунта? <a href="/register">Регистрация</a></p>
+{% endblock %}

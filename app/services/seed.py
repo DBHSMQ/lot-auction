@@ -1,0 +1,350 @@
+from datetime import timedelta
+
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app import clock
+from app.models import Bid, Category, Lot, LotImage, User, WatchItem
+from app.security import hash_password, normalize_text, slugify
+from app.services.images import clear_upload_dir, solid_png, write_image_bytes
+
+USERS = (
+    ("admin@test.local", "Admin12345", "Администратор", "admin", False),
+    ("user1@test.local", "User12345", "Анна Ковалёва", "user", False),
+    ("user2@test.local", "User12345", "Борис Левин", "user", False),
+    ("blocked@test.local", "User12345", "Глеб Морозов", "user", True),
+)
+
+CATEGORIES = (
+    "Электроника",
+    "Коллекционирование",
+    "Дом и сад",
+    "Одежда",
+    "Спорт",
+    "Искусство",
+)
+
+# title, owner index (0 admin, 1 user1, 2 user2), category index, start, step,
+# duration hours, ends delta from seed moment, status, description
+LOTS = (
+    (
+        "Зенит-Е с объективом",
+        1,
+        1,
+        5000,
+        250,
+        120,
+        timedelta(days=5),
+        "active",
+        "Плёночный фотоаппарат в рабочем состоянии, объектив в комплекте, корпус с честной потёртостью.",
+    ),
+    (
+        "Беспроводные наушники Nox",
+        1,
+        0,
+        1500,
+        50,
+        2,
+        timedelta(hours=2),
+        "active",
+        "Накладные наушники с блютуз, держат заряд около суток, амбушюры без разрывов.",
+    ),
+    (
+        "Керамическая ваза ручной работы",
+        1,
+        5,
+        800,
+        50,
+        168,
+        timedelta(days=7),
+        "active",
+        "Ваза ручной работы, светлая глина и матовая глазурь, высота около тридцати сантиметров.",
+    ),
+    (
+        "Горный велосипед Trail 29",
+        1,
+        4,
+        12000,
+        500,
+        240,
+        timedelta(days=10),
+        "active",
+        "Горный велосипед Trail 29, алюминиевая рама, недавно обслужены тормоза и трансмиссия.",
+    ),
+    (
+        "Шерстяной плед «Север»",
+        1,
+        2,
+        2000,
+        100,
+        96,
+        timedelta(days=4),
+        "active",
+        "Тёплый шерстяной плед «Север», размер полуторный, без дыр и катышков.",
+    ),
+    (
+        "Кожаная куртка, размер M",
+        1,
+        3,
+        7000,
+        200,
+        144,
+        timedelta(days=6),
+        "active",
+        "Кожаная куртка размера M, натуральная кожа, молния исправна, подкладка целая.",
+    ),
+    (
+        "Кляссер с марками СССР",
+        1,
+        1,
+        300,
+        20,
+        72,
+        timedelta(days=3),
+        "active",
+        "Кляссер с марками СССР, часть серий полная, страницы без плесени.",
+    ),
+    (
+        "Смарт-часы Pulse S",
+        1,
+        0,
+        4000,
+        100,
+        1,
+        timedelta(minutes=45),
+        "active",
+        "Смарт-часы Pulse S, ремешок сменный, экран без сколов, зарядка в комплекте.",
+    ),
+    (
+        "Лампа настольная из латуни",
+        1,
+        2,
+        1500,
+        100,
+        192,
+        timedelta(days=8),
+        "active",
+        "Настольная лампа из латуни, патрон рабочий, провод в тканевой оплётке.",
+    ),
+    (
+        "Кроссовки для бега, 42 размер",
+        1,
+        4,
+        3500,
+        100,
+        48,
+        timedelta(days=2),
+        "active",
+        "Беговые кроссовки 42 размера, подошва живая, верх без протёртостей.",
+    ),
+    (
+        "Картина «Набережная»",
+        1,
+        5,
+        25000,
+        1000,
+        288,
+        timedelta(days=12),
+        "active",
+        "Картина маслом «Набережная», холст на подрамнике, подпись автора в углу.",
+    ),
+    (
+        "Игровая приставка RetroBox",
+        1,
+        0,
+        18000,
+        500,
+        216,
+        timedelta(days=9),
+        "active",
+        "Игровая приставка RetroBox с двумя геймпадами и пачкой картриджей.",
+    ),
+    (
+        "Фарфоровый сервиз на 6 персон",
+        2,
+        2,
+        6000,
+        200,
+        120,
+        timedelta(days=5),
+        "active",
+        "Фарфоровый сервиз на шесть персон, без сколов, рисунок по краю тарелки.",
+    ),
+    (
+        "Пальто демисезонное, размер L",
+        2,
+        3,
+        9000,
+        300,
+        336,
+        timedelta(days=14),
+        "active",
+        "Демисезонное пальто размера L, шерсть с шёлком, пуговицы на месте.",
+    ),
+    (
+        "Акустическая гитара Cedar",
+        2,
+        5,
+        11000,
+        400,
+        480,
+        timedelta(days=20),
+        "active",
+        "Акустическая гитара Cedar, верхняя дека целая, в комплекте чехол.",
+    ),
+    (
+        "Карманные часы 1954",
+        1,
+        1,
+        4500,
+        100,
+        24,
+        timedelta(days=-1),
+        "finished",
+        "Карманные часы 1954 года, механизм заводится, стекло без трещины.",
+    ),
+)
+
+# lot number (1-based), user index, amount
+BIDS = (
+    (1, 2, 5250),
+    (1, 0, 5750),
+    (4, 2, 12500),
+    (7, 2, 320),
+    (7, 0, 400),
+    (8, 2, 4200),
+    (11, 2, 26000),
+    (11, 0, 28000),
+    (13, 1, 6200),
+    (16, 2, 4600),
+)
+
+IMAGE_LOTS = {
+    1: (92, 64, 48),
+    4: (36, 92, 78),
+    11: (140, 72, 54),
+    15: (78, 58, 42),
+}
+
+
+def database_is_seeded(db: Session) -> bool:
+    return db.query(User).count() > 0
+
+
+def seed(db: Session) -> None:
+    if database_is_seeded(db):
+        return
+    moment = clock.now()
+    users: list[User] = []
+    for email, password, name, role, blocked in USERS:
+        user = User(
+            email=email,
+            password_hash=hash_password(password),
+            display_name=name,
+            role=role,
+            is_blocked=blocked,
+            created_at=moment,
+        )
+        db.add(user)
+        users.append(user)
+    db.flush()
+    categories: list[Category] = []
+    for name in CATEGORIES:
+        category = Category(
+            name=name,
+            name_norm=normalize_text(name),
+            slug=slugify(name),
+            is_active=True,
+            created_at=moment,
+        )
+        db.add(category)
+        categories.append(category)
+    db.flush()
+    lots: list[Lot] = []
+    for index, row in enumerate(LOTS, start=1):
+        title, owner_index, category_index, start, step, hours, ends_in, status, description = row
+        price = start
+        count = 0
+        for lot_no, _user_index, amount in BIDS:
+            if lot_no == index:
+                price = amount
+                count += 1
+        created = moment - timedelta(minutes=(16 - index))
+        lot = Lot(
+            owner_id=users[owner_index].id,
+            category_id=categories[category_index].id,
+            title=title,
+            title_norm=normalize_text(title),
+            description=description,
+            description_norm=normalize_text(description),
+            start_price=start,
+            bid_step=step,
+            current_price=price,
+            bids_count=count,
+            duration_hours=hours,
+            ends_at=moment + ends_in,
+            status=status,
+            created_at=created,
+            updated_at=created,
+        )
+        db.add(lot)
+        lots.append(lot)
+    db.flush()
+    for offset, (lot_no, user_index, amount) in enumerate(BIDS, start=1):
+        db.add(
+            Bid(
+                lot_id=lots[lot_no - 1].id,
+                user_id=users[user_index].id,
+                amount=amount,
+                created_at=moment - timedelta(hours=2) + timedelta(minutes=offset),
+            )
+        )
+    for lot_no, rgb in IMAGE_LOTS.items():
+        stored, size = write_image_bytes(solid_png(64, 48, rgb), "image/png")
+        db.add(
+            LotImage(
+                lot_id=lots[lot_no - 1].id,
+                stored_name=stored,
+                content_type="image/png",
+                size_bytes=size,
+                created_at=moment,
+            )
+        )
+    db.add(WatchItem(user_id=users[1].id, lot_id=lots[14].id, created_at=moment))
+    db.add(WatchItem(user_id=users[2].id, lot_id=lots[1].id, created_at=moment))
+    db.add(WatchItem(user_id=users[2].id, lot_id=lots[7].id, created_at=moment))
+    db.commit()
+
+
+def clear_all(db: Session) -> None:
+    clear_upload_dir()
+    bind = db.get_bind()
+    if bind.dialect.name == "sqlite":
+        for table in (
+            "watchlist",
+            "bids",
+            "lot_images",
+            "lots",
+            "login_attempts",
+            "sessions",
+            "categories",
+            "users",
+        ):
+            db.execute(text(f"DELETE FROM {table}"))
+        exists = db.execute(text("SELECT name FROM sqlite_master WHERE name='sqlite_sequence'")).first()
+        if exists:
+            db.execute(text("DELETE FROM sqlite_sequence"))
+        db.commit()
+    else:
+        db.execute(
+            text(
+                "TRUNCATE TABLE watchlist, bids, lot_images, lots, login_attempts, "
+                "sessions, categories, users RESTART IDENTITY CASCADE"
+            )
+        )
+        db.commit()
+
+
+def reset_database(db: Session) -> None:
+    clear_all(db)
+    seed(db)

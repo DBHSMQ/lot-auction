@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Избранное{% endblock %}
+{% block content %}
+<h1>Избранное</h1>
+{% if lots %}
+  <div class="lot-grid">
+    {% for lot in lots %}
+      {% include "partials/lot_card.html" %}
+    {% endfor %}
+  </div>
+{% else %}
+  <p class="empty" data-testid="empty-state">В избранном пока пусто.</p>
+{% endif %}
+{% endblock %}

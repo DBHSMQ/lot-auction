@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Профиль{% endblock %}
+{% block content %}
+<h1>Профиль</h1>
+<p>Email <strong data-testid="profile-email">{{ profile.email }}</strong></p>
+<p>Роль <span data-testid="profile-role">{{ profile.role }}</span></p>
+<p class="lede">Сохранение намеренно ждёт около {{ delay_ms }} мс — так автотест успевает увидеть спиннер.</p>
+{% if form_error %}<p class="form-error" data-testid="form-error">{{ form_error }}</p>{% endif %}
+<form method="post" action="/profile" novalidate data-testid="profile-form" data-delay-ms="{{ delay_ms }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" data-testid="csrf-token">
+  <label>Имя
+    <input name="display_name" value="{{ display_name|default(profile.display_name) }}" data-testid="profile-name">
+  </label>
+  {% if errors.get('display_name') %}<p class="field-error" data-testid="error-display_name">{{ errors.display_name }}</p>{% endif %}
+  <label>Текущий пароль
+    <input name="current_password" type="password" autocomplete="current-password" data-testid="profile-current-password">
+  </label>
+  {% if errors.get('current_password') %}<p class="field-error" data-testid="error-current_password">{{ errors.current_password }}</p>{% endif %}
+  <label>Новый пароль
+    <input name="new_password" type="password" autocomplete="new-password" data-testid="profile-new-password">
+  </label>
+  {% if errors.get('new_password') %}<p class="field-error" data-testid="error-new_password">{{ errors.new_password }}</p>{% endif %}
+  <button type="submit" data-testid="profile-save">Сохранить <span data-testid="profile-spinner" hidden>Сохраняем…</span></button>
+</form>
+{% endblock %}
+{% block scripts %}<script src="/static/js/profile.js"></script>{% endblock %}

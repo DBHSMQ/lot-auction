@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Каталог{% endblock %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">Учебный аукцион</p>
+  <h1>Вещи с историей, ставка за ставкой</h1>
+  <p class="lede">От кляссера с марками СССР до латунной лампы. Цена поднимается на шаг, таймер на карточке лота идёт сам, без перезагрузки.</p>
+</section>
+<form class="filters" method="get" action="/" data-testid="catalog-form">
+  <label>
+    Поиск
+    <input name="q" value="{{ q }}" maxlength="100" data-testid="search-input" placeholder="Например, зенит или nox">
+  </label>
+  <label>
+    Категория
+    <select name="category" data-testid="category-filter">
+      <option value="">Все категории</option>
+      {% for category in categories %}
+        <option value="{{ category.id }}" {% if category_id == category.id|string %}selected{% endif %}>{{ category.name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>
+    Статус
+    <select name="status" data-testid="status-filter">
+      <option value="active" {% if status == 'active' %}selected{% endif %}>Идут торги</option>
+      <option value="finished" {% if status == 'finished' %}selected{% endif %}>Завершённые</option>
+      <option value="all" {% if status == 'all' %}selected{% endif %}>Все</option>
+    </select>
+  </label>
+  <label>
+    Сортировка
+    <select name="sort" data-testid="sort-select">
+      <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Сначала новые</option>
+      <option value="ending_soon" {% if sort == 'ending_soon' %}selected{% endif %}>Скоро завершатся</option>
+      <option value="price_asc" {% if sort == 'price_asc' %}selected{% endif %}>Цена по возрастанию</option>
+      <option value="price_desc" {% if sort == 'price_desc' %}selected{% endif %}>Цена по убыванию</option>
+      <option value="most_bids" {% if sort == 'most_bids' %}selected{% endif %}>Больше ставок</option>
+    </select>
+  </label>
+  <button type="submit" data-testid="search-submit">Показать</button>
+</form>
+{% if errors.get('q') %}<p class="field-error" data-testid="error-q">{{ errors.q }}</p>{% endif %}
+{% if errors.get('category') %}<p class="field-error" data-testid="error-category">{{ errors.category }}</p>{% endif %}
+{% if form_error %}<p class="form-error" data-testid="form-error">{{ form_error }}</p>{% endif %}
+<p class="results" data-testid="results-count" data-total="{{ total }}">{{ total }} в выборке</p>
+{% if lots %}
+  <div class="lot-grid">
+    {% for lot in lots %}
+      {% include "partials/lot_card.html" %}
+    {% endfor %}
+  </div>
+{% else %}
+  <p class="empty" data-testid="empty-state">Ничего не найдено. Смените запрос или категорию.</p>
+{% endif %}
+<nav class="pager" data-testid="pagination">
+  {% if prev_url|default('') %}
+    <a href="{{ prev_url }}" data-testid="page-prev">Назад</a>
+  {% endif %}
+  <span data-testid="page-current" data-page="{{ page }}">Страница {{ page }}</span>
+  {% if next_url|default('') %}
+    <a href="{{ next_url }}" data-testid="page-next">Дальше</a>
+  {% endif %}
+</nav>
+{% endblock %}

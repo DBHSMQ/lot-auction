@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Мои ставки{% endblock %}
+{% block content %}
+<h1>Мои ставки</h1>
+{% if bids %}
+  <table class="grid-table">
+    <thead><tr><th>Лот</th><th>Сумма</th><th>Когда</th><th>Лидирует</th></tr></thead>
+    <tbody>
+      {% for bid in bids %}
+        <tr data-testid="my-bid-row" data-bid-id="{{ bid.id }}" data-winning="{{ 'true' if bid.winning else 'false' }}">
+          <td><a href="/lots/{{ bid.lot_id }}">{{ bid.lot_title }}</a></td>
+          <td data-amount="{{ bid.amount }}">{{ bid.amount_display }}</td>
+          <td>{{ bid.created_at_display }}</td>
+          <td>{{ "да" if bid.winning else "нет" }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p class="empty" data-testid="empty-state">Ставок пока нет.</p>
+{% endif %}
+{% endblock %}

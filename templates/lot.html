@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}{{ lot.title }}{% endblock %}
+{% block content %}
+<article class="lot-layout">
+  <div>
+    <p class="chip">{{ lot.category_name }}</p>
+    <h1 data-testid="lot-title">{{ lot.title }}</h1>
+    <p class="owner">Продавец: <span data-testid="lot-owner">{{ lot.owner_name }}</span></p>
+    {% if lot.image_url %}
+      <img class="lot-photo" src="{{ lot.image_url }}" alt="" data-testid="lot-image">
+    {% else %}
+      <div class="lot-photo placeholder" data-testid="lot-image-placeholder">Фото не загружено</div>
+    {% endif %}
+    <div class="prose" data-testid="lot-description">{{ lot.description }}</div>
+    <section>
+      <h2>Ставки</h2>
+      <p data-testid="bids-empty" {% if bids %}hidden{% endif %}>Ставок ещё нет.</p>
+      <ol class="bids" data-testid="bids-list">
+        {% for bid in bids %}
+          <li data-testid="bid-item" data-bid-id="{{ bid.id }}" data-mine="{{ 'true' if bid.is_mine else 'false' }}">
+            <span data-testid="bid-bidder">{{ bid.bidder_name }}</span>
+            <span data-testid="bid-amount" data-amount="{{ bid.amount }}">{{ bid.amount_display }}</span>
+            <time data-testid="bid-time" datetime="{{ bid.created_at }}">{{ bid.created_at_display }}</time>
+          </li>
+        {% endfor %}
+      </ol>
+      {% if bids_truncated %}<p data-testid="bids-truncated">Показаны последние 100 ставок.</p>{% endif %}
+    </section>
+  </div>
+  <aside class="bid-panel">
+    <p class="eyebrow" data-testid="price-label">{{ lot.price_label }}</p>
+    <p class="price-xl" data-testid="current-price" data-amount="{{ lot.current_price }}">{{ lot.current_price_display }}</p>
+    <p>Шаг <span data-testid="bid-step" data-amount="{{ lot.bid_step }}">{{ lot.bid_step_display }}</span></p>
+    <p>Минимум следующей <span data-testid="min-bid" data-amount="{{ lot.min_bid }}">{{ lot.min_bid_display }}</span></p>
+    <p data-testid="lot-countdown" data-seconds-left="{{ lot.seconds_left }}">{{ lot.remaining_label }}</p>
+    <p>Окончание <time data-testid="ends-at" datetime="{{ lot.ends_at }}">{{ lot.ends_at_display }}</time> МСК</p>
+    <p data-testid="lot-status" data-status="{{ lot.status }}">{{ lot.status_label }}</p>
+    <p data-testid="lot-leader" data-leader-id="{{ lot.leader_id or '' }}">{{ lot.leader_name or "Лидер ещё не определился" }}</p>
+    <p data-testid="lot-winner" data-winner-id="{{ lot.leader_id or '' }}" {% if lot.status != 'finished' %}hidden{% endif %}>
+      {% if lot.leader_name %}Победитель: {{ lot.leader_name }}{% else %}Нет ставок{% endif %}
+    </p>
+    <p class="live" data-testid="live-status" data-state="idle">Обновляется само</p>
+    {% if lot.status == 'active' and user and not lot.is_mine %}
+      <form id="bid-form" method="post" action="/lots/{{ lot.id }}/bids" data-testid="bid-form" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" data-testid="csrf-token">
+        <label>
+          Ваша ставка, ₽
+          <input name="amount" inputmode="numeric" value="{{ amount|default('') }}" data-testid="bid-amount">
+        </label>
+        {% if errors.get('amount') %}<p class="field-error" data-testid="error-amount">{{ errors.amount }}</p>{% endif %}
+        <p class="field-error" data-testid="bid-error" {% if not bid_error %}hidden{% endif %}>{{ bid_error }}</p>
+        <button type="submit" data-testid="bid-submit">Сделать ставку <span data-testid="bid-spinner" hidden>…</span></button>
+      </form>
+    {% elif not user and lot.status == 'active' %}
+      <a class="button" href="/login?next=/lots/{{ lot.id }}" data-testid="bid-login">Войдите, чтобы сделать ставку</a>
+    {% elif lot.is_mine and lot.status == 'active' %}
+      <p data-testid="bid-own-lot">Это ваш лот: свою ставку принять нельзя.</p>
+      <p><a href="/lots/{{ lot.id }}/edit" data-testid="lot-edit">Редактировать</a></p>
+    {% endif %}
+    <p data-testid="bid-closed" {% if lot.status != 'finished' %}hidden{% endif %}>Аукцион уже завершён.</p>
+    {% if user and not lot.is_mine %}
+      <form method="post" action="/watchlist/{{ lot.id }}/toggle" data-watch-form data-lot-id="{{ lot.id }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="next" value="/lots/{{ lot.id }}">
+        <button type="submit" data-testid="watch-toggle" data-watching="{{ 'true' if lot.watching else 'false' }}">
+          {{ "В избранном" if lot.watching else "В избранное" }}
+        </button>
+      </form>
+    {% endif %}
+    {% if lot.is_mine %}
+      <form method="post" action="/lots/{{ lot.id }}/delete">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" data-testid="lot-delete">Удалить лот</button>
+      </form>
+    {% endif %}
+  </aside>
+</article>
+{% endblock %}
+{% block scripts %}<script src="/static/js/lot.js"></script>{% endblock %}

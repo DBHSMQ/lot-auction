@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ "Новый лот" if mode == "create" else "Редактирование" }}{% endblock %}
+{% block content %}
+<h1>{{ "Выставить лот" if mode == "create" else "Редактировать лот" }}</h1>
+<p class="lede">Название 3–100 символов, описание 10–2000, стартовая цена 1–10&nbsp;000&nbsp;000 ₽, шаг не больше цены, длительность 1–720 часов. Фото необязательно: JPEG, PNG или WebP до 2 МБ.</p>
+{% if form_error %}<p class="form-error" data-testid="form-error">{{ form_error }}</p>{% endif %}
+<form method="post" enctype="multipart/form-data" novalidate data-testid="lot-form" action="{{ '/lots/new' if mode == 'create' else '/lots/' ~ lot.id ~ '/edit' }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" data-testid="csrf-token">
+  <label>Название
+    <input name="title" value="{{ values.title }}" data-testid="lot-title-input">
+  </label>
+  <p class="hint" data-testid="hint-title">От 3 до 100 символов</p>
+  {% if errors.get('title') %}<p class="field-error" data-testid="error-title">{{ errors.title }}</p>{% endif %}
+  <label>Описание
+    <textarea name="description" rows="6" data-testid="lot-description-input">{{ values.description }}</textarea>
+  </label>
+  <p class="hint" data-testid="hint-description">От 10 до 2000 символов</p>
+  {% if errors.get('description') %}<p class="field-error" data-testid="error-description">{{ errors.description }}</p>{% endif %}
+  <label>Категория
+    <select name="category_id" data-testid="lot-category">
+      <option value="">Выберите</option>
+      {% for category in categories %}
+        <option value="{{ category.id }}" {% if values.category_id == category.id|string %}selected{% endif %}>{{ category.name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  {% if errors.get('category_id') %}<p class="field-error" data-testid="error-category_id">{{ errors.category_id }}</p>{% endif %}
+  <label>Стартовая цена, ₽
+    <input name="start_price" inputmode="numeric" value="{{ values.start_price }}" data-testid="lot-start-price">
+  </label>
+  {% if errors.get('start_price') %}<p class="field-error" data-testid="error-start_price">{{ errors.start_price }}</p>{% endif %}
+  <label>Шаг ставки, ₽
+    <input name="bid_step" inputmode="numeric" value="{{ values.bid_step }}" data-testid="lot-bid-step">
+  </label>
+  {% if errors.get('bid_step') %}<p class="field-error" data-testid="error-bid_step">{{ errors.bid_step }}</p>{% endif %}
+  <label>Длительность, часы
+    <input name="duration_hours" inputmode="numeric" value="{{ values.duration_hours }}" data-testid="lot-duration">
+  </label>
+  <p class="hint" data-testid="hint-duration">От 1 до 720. Если ставок нет и число изменить, отсчёт начнётся заново.</p>
+  {% if errors.get('duration_hours') %}<p class="field-error" data-testid="error-duration_hours">{{ errors.duration_hours }}</p>{% endif %}
+  <label>Фото
+    <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-testid="lot-image-input">
+  </label>
+  {% if errors.get('image') %}<p class="field-error" data-testid="error-image">{{ errors.image }}</p>{% endif %}
+  <button type="submit" data-testid="lot-save">{{ "Опубликовать" if mode == "create" else "Сохранить" }}</button>
+</form>
+{% endblock %}

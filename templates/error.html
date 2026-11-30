@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Ошибка {{ code }}{% endblock %}
+{% block content %}
+<section data-testid="error-page" data-code="{{ code }}">
+  <p class="eyebrow">Ошибка {{ code }}</p>
+  <h1>{{ message }}</h1>
+  <p><a href="/">Вернуться в каталог</a></p>
+</section>
+{% endblock %}
