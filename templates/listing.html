@@ -27,8 +27,17 @@
   </article>
   <aside class="bid-panel">
     <div class="seller-card" data-testid="seller-card">
-      <p class="eyebrow">Продавец</p>
-      <p data-testid="seller-name">{{ listing.owner_name }}</p>
+      <div class="seller-head">
+        {% if listing.seller.avatar_url %}
+          <img class="avatar avatar-lg" src="{{ listing.seller.avatar_url }}" alt="" data-testid="seller-avatar">
+        {% else %}
+          <span class="avatar avatar-lg" data-testid="seller-avatar" aria-hidden="true">{{ listing.owner_name|initials }}</span>
+        {% endif %}
+        <div>
+          <p class="eyebrow">Продавец</p>
+          <p><a href="/users/{{ listing.owner_id }}" data-testid="seller-name">{{ listing.owner_name }}</a></p>
+        </div>
+      </div>
       <a href="/users/{{ listing.owner_id }}" data-testid="seller-link">Профиль продавца</a>
       {% if not listing.is_mine %}
         <form method="post" action="/listings/{{ listing.id }}/contact">
@@ -38,6 +47,9 @@
       {% endif %}
       <div data-testid="seller-contact">
         {% if user and listing.seller.email %}
+          {% if listing.seller.phone %}
+            <p>Телефон: <span data-testid="seller-phone" data-phone="{{ listing.seller.phone }}">{{ listing.seller.phone|phone }}</span></p>
+          {% endif %}
           <a class="cta" href="mailto:{{ listing.seller.email }}">Написать <span data-testid="seller-email">{{ listing.seller.email }}</span></a>
         {% elif not user %}
           <a class="cta" href="/login?next=/listings/{{ listing.id }}" data-testid="contact-login">Показать контакт</a>

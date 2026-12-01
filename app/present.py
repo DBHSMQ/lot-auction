@@ -6,13 +6,22 @@ CONDITION_LABELS = {"new": "Новое", "used": "Б/у"}
 LISTING_STATUS_LABELS = {"active": "Активно", "sold": "Продано", "archived": "В архиве"}
 
 
+def avatar_url(user: User) -> str | None:
+    if not user.avatar_content_type:
+        return None
+    return f"/users/{user.id}/avatar"
+
+
 def user_public(user: User) -> dict:
     return {
         "id": user.id,
         "email": user.email,
+        "contact_email": user.contact_email,
+        "phone": user.phone,
         "display_name": user.display_name,
         "role": user.role,
         "is_blocked": user.is_blocked,
+        "avatar_url": avatar_url(user),
         "created_at": isoformat(user.created_at),
     }
 
@@ -58,6 +67,7 @@ def lot_public(
         "category_slug": lot.category.slug,
         "owner_id": lot.owner_id,
         "owner_name": lot.owner.display_name,
+        "owner_avatar_url": avatar_url(lot.owner),
         "start_price": lot.start_price,
         "bid_step": lot.bid_step,
         "current_price": lot.current_price,
@@ -96,13 +106,17 @@ def listing_category_public(category: ListingCategory) -> dict:
 
 
 def seller_public(user: User, viewer: User | None) -> dict:
-    show_email = viewer is not None and not user.is_blocked
+    show_contacts = viewer is not None and not user.is_blocked
+    public_email = user.contact_email or user.email
     return {
         "id": user.id,
         "display_name": user.display_name,
-        "email": user.email if show_email else None,
+        "email": public_email if show_contacts else None,
+        "phone": user.phone if show_contacts else None,
         "is_blocked": user.is_blocked,
+        "avatar_url": avatar_url(user),
         "created_at": isoformat(user.created_at),
+        "created_at_display": format_dt(user.created_at),
         "profile_url": f"/users/{user.id}",
     }
 

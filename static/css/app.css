@@ -530,4 +530,29 @@ form button[type="submit"][data-saving="true"] { opacity: 0.7; }
   .home-search select, .search-bar select { max-width: none; flex: 1 1 140px; }
   .home-search .search-go { width: 100%; }
   .bids li { grid-template-columns: 1fr; }
+  .profile-avatar-row, .seller-head { align-items: flex-start; }
 }
+
+img.avatar { object-fit: cover; background: #e8edf5; }
+.avatar-lg { width: 4.75rem; height: 4.75rem; font-size: 1.35rem; }
+.seller-page { display: grid; gap: 1rem; }
+.seller-head, .seller-inline, .profile-avatar-row, .thread-peer, .bubble-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.seller-head h1 { margin: 0; }
+.profile-avatar-actions { display: grid; gap: 0.35rem; }
+button[data-testid="profile-avatar-delete"] {
+  justify-self: start;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.45rem 0.9rem;
+  background: #f4f6fb;
+  font-weight: 750;
+  cursor: pointer;
+}
+button[data-testid="profile-avatar-delete"][hidden] { display: none; }
+.chat-head img.avatar { width: 4rem; height: 4rem; border-radius: 50%; }
+.thread-peer .avatar, .bubble-meta .avatar { width: 1.7rem; height: 1.7rem; }
+.seller-head a, .seller-inline a, .chat-head a { font-weight: 800; }

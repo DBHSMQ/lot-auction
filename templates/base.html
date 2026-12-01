@@ -53,11 +53,13 @@
             </div>
           </details>
           {% if user %}
-            {% set name_parts = user.display_name.split() %}
-            {% set initials = name_parts[0][:1] ~ (name_parts[1][:1] if name_parts|length > 1 else '') %}
             <details class="header-menu user-menu" data-testid="nav-user-menu">
               <summary class="user-toggle" data-testid="nav-user-menu-toggle" aria-expanded="false" aria-haspopup="menu">
-                <span class="avatar" aria-hidden="true">{{ initials }}</span>
+                {% if user.avatar_content_type %}
+                  <img class="avatar" src="/users/{{ user.id }}/avatar" alt="" data-testid="nav-avatar">
+                {% else %}
+                  <span class="avatar" data-testid="nav-avatar" aria-hidden="true">{{ user.display_name|initials }}</span>
+                {% endif %}
                 <span class="user-name" data-testid="nav-user">{{ user.display_name }}</span>
               </summary>
               <div class="menu-panel" role="menu">

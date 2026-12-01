@@ -5,7 +5,7 @@ from app import clock, texts
 from app.constants import MESSAGE_MAX
 from app.errors import BusinessError, validation_error
 from app.models import Conversation, Listing, Lot, Message, User
-from app.present import stored_url
+from app.present import avatar_url, stored_url
 
 
 def _clean_text(raw: object) -> str:
@@ -243,6 +243,7 @@ def conversation_public(db: Session, conversation: Conversation, user: User) -> 
         "image_url": item_image(conversation),
         "other_user_id": peer.id,
         "other_user_name": peer.display_name,
+        "other_user_avatar_url": avatar_url(peer),
         "last_text": None if last is None else last.body,
         "last_at": None if last is None else isoformat(last.created_at),
         "last_at_display": None if last is None else format_dt(last.created_at),
@@ -259,6 +260,7 @@ def message_public(message: Message, viewer: User) -> dict:
         "conversation_id": message.conversation_id,
         "sender_id": message.sender_id,
         "sender_name": message.sender.display_name,
+        "sender_avatar_url": avatar_url(message.sender),
         "text": message.body,
         "created_at": isoformat(message.created_at),
         "created_at_display": format_dt(message.created_at),

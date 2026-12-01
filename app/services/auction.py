@@ -448,6 +448,17 @@ def toggle_watch(db: Session, user: User, lot_id: int) -> bool:
     return add_watch(db, user, lot_id)
 
 
+def seller_lots(db: Session, owner_id: int) -> list[Lot]:
+    finalize_expired(db)
+    return (
+        db.query(Lot)
+        .options(joinedload(Lot.owner), joinedload(Lot.category), joinedload(Lot.image))
+        .filter(Lot.owner_id == owner_id, Lot.status == "active")
+        .order_by(Lot.created_at.desc(), Lot.id.desc())
+        .all()
+    )
+
+
 def my_lots(db: Session, user: User) -> list[Lot]:
     finalize_expired(db)
     return (

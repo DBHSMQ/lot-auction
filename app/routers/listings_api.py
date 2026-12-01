@@ -7,7 +7,8 @@ from app.config import get_settings
 from app.database import get_db
 from app.deps import load_user, require_admin, require_user
 from app.models import User
-from app.present import listing_category_public, listing_public, seller_public
+from app.present import listing_category_public, listing_public, lot_public, seller_public
+from app.services.auction import seller_lots, watching_ids
 from app.services.images import read_upload
 from app.services.listings import (
     active_listing_categories,
@@ -206,7 +207,7 @@ def api_my_listings(request: Request, db: Session = Depends(get_db)):
     return {"items": [listing_public(row, user, fav) for row in my_listings(db, user)]}
 
 
-@router.get("/users/{user_id}", tags=["listings"], summary="Профиль продавца")
+@router.get("/users/{user_id}", tags=["listings"], summary="Профиль продавца: контакты только для вошедших, активные объявления и лоты")
 def api_seller(user_id: int, request: Request, db: Session = Depends(get_db)):
     from app.errors import BusinessError
     from app.texts import USER_NOT_FOUND
@@ -216,9 +217,11 @@ def api_seller(user_id: int, request: Request, db: Session = Depends(get_db)):
     if seller is None:
         raise BusinessError(404, "not_found", USER_NOT_FOUND)
     fav = favorited_ids(db, viewer)
+    watching = watching_ids(db, viewer)
     return {
         "user": seller_public(seller, viewer),
         "listings": [listing_public(row, viewer, fav) for row in seller_listings(db, seller.id)],
+        "lots": [lot_public(row, viewer, watching) for row in seller_lots(db, seller.id)],
     }
 
 

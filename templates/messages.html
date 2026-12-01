@@ -15,7 +15,14 @@
         </span>
         <span class="thread-copy">
           <strong data-testid="conversation-title">{{ item.item_title }}</strong>
-          <span data-testid="conversation-peer">{{ item.other_user_name }}</span>
+          <span class="thread-peer" data-testid="conversation-peer">
+            {% if item.other_user_avatar_url %}
+              <img class="avatar" src="{{ item.other_user_avatar_url }}" alt="" data-testid="conversation-avatar">
+            {% else %}
+              <span class="avatar" data-testid="conversation-avatar" aria-hidden="true">{{ item.other_user_name|initials }}</span>
+            {% endif %}
+            {{ item.other_user_name }}
+          </span>
           <span class="meta" data-testid="conversation-last">{{ item.last_text or "Пока нет сообщений" }}</span>
         </span>
         {% if item.unread %}

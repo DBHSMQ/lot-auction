@@ -69,6 +69,25 @@ def validate_email(raw: object) -> tuple[str | None, str | None]:
     return email, None
 
 
+def validate_phone(raw: object) -> tuple[str | None, str | None]:
+    """Пустое значение очищает телефон. Иначе нормализует в +7 и 10 цифр."""
+
+    if raw is None:
+        return None, None
+    digits = re.sub(r"\D", "", str(raw))
+    if digits == "" and str(raw).strip() == "":
+        return None, None
+    if len(digits) == 11 and digits[0] in {"7", "8"}:
+        digits = digits[1:]
+    elif len(digits) == 10:
+        pass
+    else:
+        return None, texts.PHONE_RULES
+    if len(digits) != 10:
+        return None, texts.PHONE_RULES
+    return "+7" + digits, None
+
+
 def validate_display_name(raw: object) -> tuple[str | None, str | None]:
     if raw is None:
         return None, texts.NAME_RULES

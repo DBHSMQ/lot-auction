@@ -1,24 +1,53 @@
 {% extends "base.html" %}
 {% block title %}{{ seller.display_name }}{% endblock %}
 {% block content %}
-<h1 data-testid="seller-name">{{ seller.display_name }}</h1>
-<div class="seller-card" data-testid="seller-contact">
-  {% if user and seller.email %}
-    <p>Контакт: <span data-testid="seller-email">{{ seller.email }}</span></p>
-  {% elif not user %}
-    <p><a href="/login?next=/users/{{ seller.id }}" data-testid="contact-login">Войдите, чтобы увидеть контакт</a></p>
-  {% else %}
-    <p data-testid="seller-blocked">Аккаунт недоступен</p>
-  {% endif %}
-</div>
-<h2>Активные объявления</h2>
-{% if listings %}
-  <div class="lot-grid">
-    {% for item in listings %}
-      {% include "partials/listing_card.html" %}
-    {% endfor %}
+<article class="seller-page" data-testid="seller-page">
+  <header class="seller-head">
+    {% if seller.avatar_url %}
+      <img class="avatar avatar-lg" src="{{ seller.avatar_url }}" alt="" data-testid="seller-avatar">
+    {% else %}
+      <span class="avatar avatar-lg" data-testid="seller-avatar" aria-hidden="true">{{ seller.display_name|initials }}</span>
+    {% endif %}
+    <div>
+      <h1 data-testid="seller-name">{{ seller.display_name }}</h1>
+      <p class="meta" data-testid="seller-since">На сайте с {{ seller.created_at_display }}</p>
+    </div>
+  </header>
+  <div class="seller-card" data-testid="seller-contact">
+    {% if not user %}
+      <p><a href="/login?next=/users/{{ seller.id }}" data-testid="contact-login">Войдите, чтобы увидеть контакты</a></p>
+    {% elif seller.is_blocked or not seller.email %}
+      <p data-testid="seller-blocked">Аккаунт недоступен</p>
+    {% else %}
+      {% if seller.phone %}
+        <p>Телефон: <span data-testid="seller-phone" data-phone="{{ seller.phone }}">{{ seller.phone|phone }}</span></p>
+      {% endif %}
+      <p>Email: <span data-testid="seller-email">{{ seller.email }}</span></p>
+    {% endif %}
   </div>
-{% else %}
-  <p class="empty" data-testid="empty-state">У продавца нет активных объявлений.</p>
-{% endif %}
+  <section data-testid="seller-listings">
+    <h2>Активные объявления</h2>
+    {% if listings %}
+      <div class="lot-grid">
+        {% for item in listings %}
+          {% include "partials/listing_card.html" %}
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="empty" data-testid="empty-state">У продавца нет активных объявлений.</p>
+    {% endif %}
+  </section>
+  <section data-testid="seller-lots">
+    <h2>Активные лоты</h2>
+    {% if lots %}
+      <div class="lot-grid">
+        {% for lot in lots %}
+          {% include "partials/lot_card.html" %}
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="empty" data-testid="seller-lots-empty">Активных лотов нет.</p>
+    {% endif %}
+  </section>
+</article>
 {% endblock %}

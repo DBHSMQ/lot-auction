@@ -75,6 +75,39 @@ def _install_openapi(app: FastAPI) -> None:
                 "lot_id": {"type": "integer"},
             },
         }
+        components["ProfileWrite"] = {
+            "type": "object",
+            "properties": {
+                "display_name": {"type": "string", "minLength": 2, "maxLength": 50},
+                "phone": {
+                    "type": "string",
+                    "nullable": True,
+                    "description": "Необязательный российский номер. Пустая строка очищает поле. «8 (999) 123-45-67» сохранится как +79991234567.",
+                },
+                "email": {
+                    "type": "string",
+                    "description": "Email для входа. Меняется только если адрес ещё не занят.",
+                },
+                "contact_email": {
+                    "type": "string",
+                    "nullable": True,
+                    "description": "Необязательный публичный email, это не логин. Пустая строка очищает. Если пусто, на странице продавца показывается email для входа.",
+                },
+                "current_password": {"type": "string"},
+                "new_password": {"type": "string"},
+            },
+        }
+        components["AvatarUpload"] = {
+            "type": "object",
+            "required": ["avatar"],
+            "properties": {
+                "avatar": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "JPEG, PNG или WebP, не больше 5 МБ. Сервер обрежет фото в квадрат 256×256 и сохранит байты в Postgres.",
+                },
+            },
+        }
         listing_body = {
             "required": True,
             "content": {
@@ -118,6 +151,20 @@ def _install_openapi(app: FastAPI) -> None:
             status_path["requestBody"] = {
                 "required": True,
                 "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ListingStatusWrite"}}},
+            }
+        profile_body = {
+            "required": True,
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProfileWrite"}}},
+        }
+        for profile_path in ("/api/me", "/api/users/me"):
+            profile_patch = paths.get(profile_path, {}).get("patch")
+            if profile_patch is not None:
+                profile_patch["requestBody"] = profile_body
+        avatar_post = paths.get("/api/me/avatar", {}).get("post")
+        if avatar_post is not None:
+            avatar_post["requestBody"] = {
+                "required": True,
+                "content": {"multipart/form-data": {"schema": {"$ref": "#/components/schemas/AvatarUpload"}}},
             }
         app.openapi_schema = schema
         return schema

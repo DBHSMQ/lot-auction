@@ -1,6 +1,7 @@
 import asyncio
 from datetime import timedelta
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import clock, texts
@@ -15,6 +16,7 @@ from app.validators import (
     validate_display_name,
     validate_email,
     validate_password,
+    validate_phone,
     validate_search,
 )
 
@@ -125,12 +127,18 @@ async def apply_profile_delay() -> None:
         await asyncio.sleep(delay / 1000)
 
 
+MISSING = object()
+
+
 def update_profile(
     db: Session,
     user: User,
     display_name: object,
     current_password: object,
     new_password: object,
+    phone: object = MISSING,
+    email: object = MISSING,
+    contact_email: object = MISSING,
 ) -> User:
     name, name_error = validate_display_name(display_name)
     fields: dict[str, str] = {}
@@ -145,7 +153,33 @@ def update_profile(
             fields["new_password"] = texts.NEW_PASSWORD_REQUIRED
         elif validate_password(new):
             fields["new_password"] = texts.PASSWORD_RULES
+    normalized_phone = None
+    if phone is not MISSING:
+        normalized_phone, phone_error = validate_phone(phone)
+        if phone_error:
+            fields["phone"] = phone_error
+    normalized_email = None
+    email_conflict = False
+    if email is not MISSING:
+        normalized_email, email_error = validate_email(email)
+        if email_error or normalized_email is None:
+            fields["email"] = email_error or texts.EMAIL_INVALID
+        elif normalized_email != user.email:
+            taken = db.query(User).filter(User.email == normalized_email, User.id != user.id).first()
+            if taken is not None:
+                fields["email"] = texts.EMAIL_TAKEN
+                email_conflict = True
+    normalized_contact = None
+    if contact_email is not MISSING:
+        if contact_email is None or str(contact_email).strip() == "":
+            normalized_contact = None
+        else:
+            normalized_contact, contact_error = validate_email(contact_email)
+            if contact_error or normalized_contact is None:
+                fields["contact_email"] = contact_error or texts.EMAIL_INVALID
     if fields:
+        if email_conflict and set(fields) == {"email"}:
+            raise BusinessError(409, "email_taken", texts.EMAIL_TAKEN, {"email": texts.EMAIL_TAKEN})
         raise validation_error(fields)
     if new:
         if not verify_password(current, user.password_hash):
@@ -153,7 +187,17 @@ def update_profile(
         user.password_hash = hash_password(new)
     assert name is not None
     user.display_name = name
-    db.commit()
+    if phone is not MISSING:
+        user.phone = normalized_phone
+    if email is not MISSING and normalized_email is not None:
+        user.email = normalized_email
+    if contact_email is not MISSING:
+        user.contact_email = normalized_contact
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise BusinessError(409, "email_taken", texts.EMAIL_TAKEN, {"email": texts.EMAIL_TAKEN}) from exc
     db.refresh(user)
     return user
 

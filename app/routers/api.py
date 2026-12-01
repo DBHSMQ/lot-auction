@@ -8,7 +8,7 @@ from app import clock, texts
 from app.config import get_settings
 from app.database import get_db
 from app.deps import load_user, require_admin, require_user
-from app.errors import BusinessError
+from app.errors import BusinessError, validation_error
 from app.models import Bid, Category, Listing, Lot, User, WatchItem
 from app.routers.listings_api import router as listings_router
 from app.routers.messages_api import router as messages_router
@@ -23,9 +23,11 @@ from app.services.accounts import (
     revoke_session,
     set_blocked,
     update_category,
+    MISSING,
     update_profile,
     apply_profile_delay,
 )
+from app.services.avatars import delete_avatar, read_avatar_upload, save_avatar
 from app.services.auction import (
     active_categories,
     add_watch,
@@ -273,20 +275,62 @@ def api_my_bids(request: Request, db: Session = Depends(get_db)):
     return {"items": items}
 
 
-@router.patch("/users/me", tags=["profile"], summary="Профиль, с искусственной задержкой")
-async def api_profile(request: Request, db: Session = Depends(get_db)):
+def _sent(data: dict, key: str) -> object:
+    return data[key] if key in data else MISSING
+
+
+async def _save_profile(request: Request, db: Session) -> dict:
     user = require_user(request, db)
     data, _upload = await read_body(request)
+    data.pop("avatar", None)
     enforce_csrf(request, data.get("csrf_token"))
     await apply_profile_delay()
     updated = update_profile(
         db,
         user,
-        data.get("display_name"),
+        data.get("display_name", user.display_name),
         data.get("current_password"),
         data.get("new_password"),
+        phone=_sent(data, "phone"),
+        email=_sent(data, "email"),
+        contact_email=_sent(data, "contact_email"),
     )
     return {"user": user_public(updated)}
+
+
+@router.get("/me", tags=["profile"], summary="Текущий профиль")
+def api_profile_get(request: Request, db: Session = Depends(get_db)):
+    user = require_user(request, db)
+    return {"user": user_public(user)}
+
+
+@router.patch("/me", tags=["profile"], summary="Изменить свой профиль")
+async def api_profile_patch(request: Request, db: Session = Depends(get_db)):
+    return await _save_profile(request, db)
+
+
+@router.patch("/users/me", tags=["profile"], summary="Изменить свой профиль, с искусственной задержкой")
+async def api_profile(request: Request, db: Session = Depends(get_db)):
+    return await _save_profile(request, db)
+
+
+@router.post("/me/avatar", tags=["profile"], summary="Загрузить аватар")
+async def api_avatar_upload(request: Request, db: Session = Depends(get_db)):
+    user = require_user(request, db)
+    data, _upload = await read_body(request)
+    enforce_csrf(request, data.get("csrf_token"))
+    raw = await read_avatar_upload(data.get("avatar"))
+    if raw is None:
+        raise validation_error({"avatar": texts.AVATAR_TYPE})
+    return {"user": user_public(save_avatar(db, user, raw))}
+
+
+@router.delete("/me/avatar", tags=["profile"], summary="Удалить аватар")
+async def api_avatar_delete(request: Request, db: Session = Depends(get_db)):
+    user = require_user(request, db)
+    data, _upload = await read_body(request)
+    enforce_csrf(request, data.get("csrf_token"))
+    return {"user": user_public(delete_avatar(db, user))}
 
 
 @router.get("/admin/stats", tags=["admin"], summary="Сводка")

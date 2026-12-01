@@ -1,14 +1,17 @@
 from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import load_user
 from app.errors import BusinessError, validation_error
 from app.models import User
-from app.present import listing_public, seller_public
+from app.present import listing_public, lot_public, seller_public
 from app.routers.pages import guest_redirect, render
+from app.services.auction import seller_lots, watching_ids
+from app.services.avatars import avatar_etag
 from app.services.images import read_upload
 from app.services.listings import (
     active_listing_categories,
@@ -384,12 +387,37 @@ async def favorite_toggle(listing_id: int, request: Request, db: Session = Depen
     return redirect(request, nxt)
 
 
+def _avatar_bytes(user: User) -> bytes | None:
+    blob = user.avatar_bytes
+    if not blob:
+        return None
+    if isinstance(blob, bytes):
+        return blob
+    return bytes(blob)
+
+
+@router.get("/users/{user_id}/avatar", include_in_schema=False)
+def user_avatar(user_id: int, request: Request, db: Session = Depends(get_db)):
+    seller = db.get(User, user_id)
+    blob = None if seller is None or not seller.avatar_content_type else _avatar_bytes(seller)
+    if seller is None or blob is None or not seller.avatar_content_type:
+        viewer = load_user(request, db)
+        return render(request, "error.html", 404, page_id="error", user=viewer, code=404, message="Аватар не найден")
+    etag = f'"{avatar_etag(blob)}"'
+    headers = {"Cache-Control": "public, max-age=86400", "ETag": etag}
+    incoming = request.headers.get("if-none-match")
+    if incoming and etag in {part.strip() for part in incoming.split(",")}:
+        return Response(status_code=304, headers=headers)
+    return Response(content=blob, media_type=seller.avatar_content_type, headers=headers)
+
+
 @router.get("/users/{user_id}", include_in_schema=False)
 def seller_page(user_id: int, request: Request, db: Session = Depends(get_db)):
     viewer = load_user(request, db)
     seller = db.get(User, user_id)
     if seller is None:
         return render(request, "error.html", 404, page_id="error", user=viewer, code=404, message=USER_NOT_FOUND)
+    watching = watching_ids(db, viewer)
     return render(
         request,
         "seller.html",
@@ -397,6 +425,7 @@ def seller_page(user_id: int, request: Request, db: Session = Depends(get_db)):
         user=viewer,
         seller=seller_public(seller, viewer),
         listings=_cards(db, seller_listings(db, seller.id), viewer),
+        lots=[lot_public(row, viewer, watching) for row in seller_lots(db, seller.id)],
     )
 
 

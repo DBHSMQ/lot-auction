@@ -5,7 +5,14 @@
   <div>
     <p class="chip">{{ lot.category_name }}</p>
     <h1 data-testid="lot-title">{{ lot.title }}</h1>
-    <p class="owner">Продавец: <span data-testid="lot-owner">{{ lot.owner_name }}</span></p>
+    <div class="seller-inline" data-testid="lot-seller">
+      {% if lot.owner_avatar_url %}
+        <img class="avatar" src="{{ lot.owner_avatar_url }}" alt="" data-testid="lot-owner-avatar">
+      {% else %}
+        <span class="avatar" data-testid="lot-owner-avatar" aria-hidden="true">{{ lot.owner_name|initials }}</span>
+      {% endif %}
+      <p class="owner">Продавец: <a href="/users/{{ lot.owner_id }}" data-testid="lot-owner">{{ lot.owner_name }}</a></p>
+    </div>
     {% if not lot.is_mine %}
       <form method="post" action="/lots/{{ lot.id }}/contact">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

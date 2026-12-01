@@ -3,17 +3,32 @@
 {% block content %}
 <p class="meta"><a href="/messages" data-testid="messages-back">Все сообщения</a></p>
 <section class="chat-head">
+  {% if peer.avatar_content_type %}
+    <img class="avatar avatar-lg" src="/users/{{ peer.id }}/avatar" alt="" data-testid="chat-avatar">
+  {% else %}
+    <span class="avatar avatar-lg" data-testid="chat-avatar" aria-hidden="true">{{ peer.display_name|initials }}</span>
+  {% endif %}
   {% if item_image %}
     <img class="thread-thumb" src="{{ item_image }}" alt="" data-testid="chat-thumb">
   {% endif %}
   <div>
     <h1 data-testid="chat-title"><a href="{{ item_url }}">{{ item_title }}</a></h1>
-    <p data-testid="chat-peer">{{ peer.display_name }}</p>
+    <p><a href="/users/{{ peer.id }}" data-testid="chat-peer">{{ peer.display_name }}</a></p>
   </div>
 </section>
 <div class="message-log" data-testid="message-list">
   {% for message in messages %}
     <article class="message-bubble" data-testid="message-bubble" data-message-id="{{ message.id }}" data-mine="{{ 'true' if message.is_mine else 'false' }}">
+      {% if not message.is_mine %}
+        <div class="bubble-meta">
+          {% if message.sender_avatar_url %}
+            <img class="avatar" src="{{ message.sender_avatar_url }}" alt="" data-testid="message-avatar">
+          {% else %}
+            <span class="avatar" data-testid="message-avatar" aria-hidden="true">{{ message.sender_name|initials }}</span>
+          {% endif %}
+          <span>{{ message.sender_name }}</span>
+        </div>
+      {% endif %}
       <p data-testid="message-text">{{ message.text }}</p>
       <time class="meta" data-testid="message-time" datetime="{{ message.created_at }}">{{ message.created_at_display }}</time>
     </article>

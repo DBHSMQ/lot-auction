@@ -2,16 +2,47 @@
 {% block title %}Профиль{% endblock %}
 {% block content %}
 <h1>Профиль</h1>
-<p>Email <strong data-testid="profile-email">{{ profile.email }}</strong></p>
 <p>Роль <span data-testid="profile-role">{{ profile.role }}</span></p>
 <p class="lede">Сохранение намеренно ждёт около {{ delay_ms }} мс — так автотест успевает увидеть спиннер.</p>
 {% if form_error %}<p class="form-error" data-testid="form-error">{{ form_error }}</p>{% endif %}
-<form method="post" action="/profile" novalidate data-testid="profile-form" data-delay-ms="{{ delay_ms }}">
+<form method="post" action="/profile" enctype="multipart/form-data" novalidate data-testid="profile-form" data-delay-ms="{{ delay_ms }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}" data-testid="csrf-token">
+  <div class="profile-avatar-row">
+    <div data-testid="profile-avatar-preview" data-has-avatar="{{ 'true' if profile.avatar_url else 'false' }}">
+      {% if profile.avatar_url %}
+        <img class="avatar avatar-lg" src="{{ profile.avatar_url }}" alt="">
+      {% else %}
+        <span class="avatar avatar-lg" aria-hidden="true">{{ values.display_name|initials }}</span>
+      {% endif %}
+    </div>
+    <div class="profile-avatar-actions">
+      <label>Аватар
+        <input name="avatar" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" data-testid="profile-avatar-input">
+      </label>
+      <p class="hint">JPEG, PNG или WebP, до 5 МБ. На сервере фото обрежется в квадрат 256×256 и сохранится в базе.</p>
+      {% if errors.get('avatar') %}<p class="field-error" data-testid="error-avatar">{{ errors.avatar }}</p>{% endif %}
+      <button type="button" data-testid="profile-avatar-delete" {% if not profile.avatar_url %}hidden{% endif %}>Удалить аватар</button>
+    </div>
+  </div>
   <label>Имя
-    <input name="display_name" value="{{ display_name|default(profile.display_name) }}" data-testid="profile-name">
+    <input name="display_name" value="{{ values.display_name }}" data-testid="profile-name" autocomplete="name">
   </label>
   {% if errors.get('display_name') %}<p class="field-error" data-testid="error-display_name">{{ errors.display_name }}</p>{% endif %}
+  <label>Телефон
+    <input name="phone" value="{{ values.phone }}" data-testid="profile-phone" inputmode="tel" autocomplete="tel" placeholder="8 (999) 123-45-67">
+  </label>
+  <p class="hint">Необязательно. Российский номер сохранится как +7 и 10 цифр, например +79991234567.</p>
+  {% if errors.get('phone') %}<p class="field-error" data-testid="error-phone">{{ errors.phone }}</p>{% endif %}
+  <label>Email для входа
+    <input name="email" type="email" value="{{ values.email }}" data-testid="profile-email" autocomplete="username">
+  </label>
+  <p class="hint" data-testid="profile-email-hint">Это логин. Его можно сменить, только если такой адрес ещё не занят.</p>
+  {% if errors.get('email') %}<p class="field-error" data-testid="error-email">{{ errors.email }}</p>{% endif %}
+  <label>Контактный email
+    <input name="contact_email" type="email" value="{{ values.contact_email }}" data-testid="profile-contact-email" autocomplete="email" placeholder="необязательно">
+  </label>
+  <p class="hint" data-testid="profile-contact-hint">Необязательно и не используется для входа. Его видят вошедшие пользователи на вашей странице. Если поле пустое, там показывается email для входа.</p>
+  {% if errors.get('contact_email') %}<p class="field-error" data-testid="error-contact_email">{{ errors.contact_email }}</p>{% endif %}
   <label>Текущий пароль
     <input name="current_password" type="password" autocomplete="current-password" data-testid="profile-current-password">
   </label>

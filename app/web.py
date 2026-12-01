@@ -130,6 +130,9 @@ async def _parse_request(request: Request) -> tuple[dict, object | None, list]:
         if key == "image":
             upload = value
             continue
+        if key == "avatar" and hasattr(value, "filename"):
+            data["avatar"] = value
+            continue
         if key in _FILE_KEYS and hasattr(value, "filename"):
             photos.append(value)
             continue

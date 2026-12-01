@@ -11,7 +11,7 @@ from app.constants import POLL_INTERVAL_MS
 from app.database import get_db
 from app.deps import load_user
 from app.errors import BusinessError
-from app.formatting import bids_label, format_dt, format_money, format_remaining
+from app.formatting import bids_label, format_dt, format_money, format_phone, format_remaining, initials
 from app.models import Category
 from app.present import bid_public, lot_public, user_public
 from app.services.accounts import (
@@ -25,8 +25,10 @@ from app.services.accounts import (
     revoke_session,
     set_blocked,
     update_category,
+    MISSING,
     update_profile,
 )
+from app.services.avatars import prepare_avatar, read_avatar_upload
 from app.services.auction import (
     active_categories,
     delete_lot,
@@ -54,6 +56,8 @@ templates.env.filters["money"] = format_money
 templates.env.filters["when"] = format_dt
 templates.env.filters["remaining"] = format_remaining
 templates.env.filters["bids_label"] = bids_label
+templates.env.filters["phone"] = format_phone
+templates.env.filters["initials"] = initials
 
 
 def render(request: Request, name: str, status_code: int = 200, **ctx):
@@ -103,6 +107,7 @@ def rules_rows() -> list[dict]:
         {"id": "rule-email", "label": "Email", "value": f"{constants.EMAIL_MIN}–{constants.EMAIL_MAX} символов, латиница"},
         {"id": "rule-login-limit", "label": "Лимит входа", "value": f"{constants.LOGIN_MAX_FAILURES} неудач за {constants.LOGIN_WINDOW_SECONDS // 60} минут"},
         {"id": "rule-image", "label": "Фото", "value": "JPEG, PNG или WebP, до 2 МБ"},
+        {"id": "rule-avatar", "label": "Аватар", "value": "JPEG, PNG или WebP, до 5 МБ, квадрат 256 пикселей"},
         {"id": "rule-listing-price", "label": "Цена объявления", "value": "1–10 000 000 ₽"},
         {"id": "rule-listing-city", "label": "Город", "value": f"{constants.CITY_MIN}–{constants.CITY_MAX} символов"},
         {"id": "rule-listing-condition", "label": "Состояние", "value": "new или used"},
@@ -483,22 +488,44 @@ async def watch_toggle_submit(lot_id: int, request: Request, db: Session = Depen
     return redirect(request, nxt, flash="Добавлено в избранное" if watching else "Убрано из избранного")
 
 
+def _profile_values(user, data: dict | None = None) -> dict:
+    if data is None:
+        return {
+            "display_name": user.display_name,
+            "phone": user.phone or "",
+            "email": user.email,
+            "contact_email": user.contact_email or "",
+        }
+    return {
+        "display_name": str(data.get("display_name") or ""),
+        "phone": str(data.get("phone") or ""),
+        "email": str(data.get("email") or ""),
+        "contact_email": str(data.get("contact_email") or ""),
+    }
+
+
+def _profile_page(request: Request, user, status_code: int = 200, errors=None, form_error: str = "", data: dict | None = None):
+    return render(
+        request,
+        "profile.html",
+        status_code,
+        page_id="profile",
+        user=user,
+        profile=user_public(user),
+        values=_profile_values(user, data),
+        errors=errors or {},
+        form_error=form_error,
+        delay_ms=get_settings().profile_save_delay_ms,
+    )
+
+
 @router.get("/profile", include_in_schema=False)
 def profile_form(request: Request, db: Session = Depends(get_db)):
     user = load_user(request, db)
     bounced = guest_redirect(request, user)
     if bounced:
         return bounced
-    return render(
-        request,
-        "profile.html",
-        page_id="profile",
-        user=user,
-        profile=user_public(user),
-        errors={},
-        form_error="",
-        delay_ms=get_settings().profile_save_delay_ms,
-    )
+    return _profile_page(request, user)
 
 
 @router.post("/profile", include_in_schema=False)
@@ -509,22 +536,45 @@ async def profile_submit(request: Request, db: Session = Depends(get_db)):
         return bounced
     data, _upload = await read_body(request)
     enforce_csrf(request, data.get("csrf_token"))
+    raw = await read_avatar_upload(data.pop("avatar", None))
+    prepared = None
+    if raw is not None:
+        try:
+            prepared = prepare_avatar(raw)
+        except BusinessError as exc:
+            return _profile_page(
+                request,
+                user,
+                exc.status_code,
+                errors=exc.fields,
+                form_error="" if exc.fields else exc.detail,
+                data=data,
+            )
     await apply_profile_delay()
     try:
-        update_profile(db, user, data.get("display_name"), data.get("current_password"), data.get("new_password"))
+        update_profile(
+            db,
+            user,
+            data.get("display_name"),
+            data.get("current_password"),
+            data.get("new_password"),
+            phone=data["phone"] if "phone" in data else MISSING,
+            email=data["email"] if "email" in data else MISSING,
+            contact_email=data["contact_email"] if "contact_email" in data else MISSING,
+        )
     except BusinessError as exc:
-        return render(
+        return _profile_page(
             request,
-            "profile.html",
+            user,
             exc.status_code,
-            page_id="profile",
-            user=user,
-            profile=user_public(user),
             errors=exc.fields,
             form_error="" if exc.fields else exc.detail,
-            delay_ms=get_settings().profile_save_delay_ms,
-            display_name=str(data.get("display_name") or ""),
+            data=data,
         )
+    if prepared is not None:
+        user.avatar_bytes, user.avatar_content_type = prepared
+        db.commit()
+        db.refresh(user)
     return redirect(request, "/profile", flash="Профиль сохранён")
 
 

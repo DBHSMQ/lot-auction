@@ -20,6 +20,7 @@ from app.models import (
     WatchItem,
 )
 from app.security import hash_password, normalize_text, slugify
+from app.services.avatars import initials_jpeg
 from app.services.images import clear_upload_dir, cover_png, write_image_bytes
 from app.services.listing_seed import LISTING_FAVORITES, LISTING_TREE, LISTINGS
 
@@ -37,6 +38,30 @@ USERS = (
     ("seller7@test.local", "User12345", "Сергей Волков", "user", False),
     ("seller8@test.local", "User12345", "Наталья Ершова", "user", False),
 )
+
+PHONES = {
+    "admin@test.local": "+74951230001",
+    "user1@test.local": "+79031234567",
+    "user2@test.local": "+79211234567",
+    "blocked@test.local": "+79030000000",
+    "seller1@test.local": "+79171234567",
+    "seller2@test.local": "+74957654321",
+    "seller3@test.local": "+79037654321",
+    "seller4@test.local": "+78431234567",
+    "seller5@test.local": "+73431234567",
+    "seller6@test.local": "+79161234567",
+    "seller7@test.local": "+79051234567",
+    "seller8@test.local": "+79061234567",
+}
+
+# Цветные инициалы в Postgres. Остальные аккаунты без аватара — для проверки запасного кружка.
+AVATAR_COLORS = {
+    "user1@test.local": (27, 39, 68),
+    "user2@test.local": (29, 107, 82),
+    "seller1@test.local": (176, 96, 32),
+    "seller3@test.local": (48, 72, 140),
+    "seller7@test.local": (128, 48, 64),
+}
 
 # Индекс в USERS: 1 Анна, 2 Борис, 4–11 seller1–seller8.
 # Ставки и избранное сида не должны попадать на собственный лот или объявление.
@@ -336,12 +361,17 @@ def seed(db: Session) -> None:
     moment = clock.now()
     users: list[User] = []
     for email, password, name, role, blocked in USERS:
+        color = AVATAR_COLORS.get(email)
+        avatar = initials_jpeg(name, color) if color else None
         user = User(
             email=email,
             password_hash=hash_password(password),
             display_name=name,
             role=role,
             is_blocked=blocked,
+            phone=PHONES[email],
+            avatar_content_type="image/jpeg" if avatar else None,
+            avatar_bytes=avatar,
             created_at=moment,
         )
         db.add(user)

@@ -18,6 +18,23 @@ def format_dt(value: datetime) -> str:
     return as_utc(value).astimezone(MSK).strftime("%d.%m.%Y %H:%M")
 
 
+def format_phone(value: object) -> str:
+    if not isinstance(value, str) or len(value) != 12 or not value.startswith("+7") or not value[2:].isdigit():
+        return "" if value is None else str(value)
+    digits = value[2:]
+    return f"+7 {digits[:3]} {digits[3:6]}-{digits[6:8]}-{digits[8:]}"
+
+
+def initials(value: object) -> str:
+    parts = str(value or "").split()
+    if not parts:
+        return "?"
+    letters = parts[0][:1]
+    if len(parts) > 1:
+        letters += parts[1][:1]
+    return letters.upper()
+
+
 def isoformat(value: datetime) -> str:
     return as_utc(value).isoformat()
 
