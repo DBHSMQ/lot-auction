@@ -14,6 +14,24 @@ def format_money(value: int) -> str:
     return f"{value:,}".replace(",", " ") + " ₽"
 
 
+def _byte_amount(amount: float) -> str:
+    if abs(amount - round(amount)) < 0.05:
+        return str(int(round(amount)))
+    return f"{amount:.1f}"
+
+
+def format_bytes(size: int) -> str:
+    value = max(0, int(size))
+    if value < 1024:
+        return f"{value} Б"
+    if value < 1024 * 1024:
+        return f"{_byte_amount(value / 1024)} КБ"
+    mebibytes = value / (1024 * 1024)
+    if mebibytes < 10240:
+        return f"{_byte_amount(mebibytes)} МБ"
+    return f"{_byte_amount(value / (1024 * 1024 * 1024))} ГБ"
+
+
 def format_dt(value: datetime) -> str:
     return as_utc(value).astimezone(MSK).strftime("%d.%m.%Y %H:%M")
 

@@ -4,7 +4,7 @@ from app import clock, texts
 from app.config import get_settings, normalize_database_url
 from app.models import User, UserSession, WatchItem
 from app.security import hash_password, slugify
-from tests.conftest import auth_headers, csrf
+from tests.conftest import admin_password, auth_headers, csrf
 
 
 def test_database_url_normalization():
@@ -188,10 +188,10 @@ def _category(client, name="Книги"):
 
 
 def test_lot_boundaries_bids_and_watch(client, db):
-    admin = _user(db, "admin@test.local", role="admin", password="Admin12345", name="Администратор")
+    admin = _user(db, "admin@test.local", role="admin", password=admin_password(), name="Администратор")
     owner = _user(db, "user1@test.local", name="Анна Ковалёва")
     bidder = _user(db, "user2@test.local", name="Борис Левин")
-    _login(client, admin.email, "Admin12345")
+    _login(client, admin.email, admin_password())
     category = _category(client)
     client.post("/api/auth/logout", headers=auth_headers(client))
 
@@ -335,7 +335,7 @@ def test_seed_catalog_and_admin(client, db):
     forbidden = client.get("/api/admin/users")
     assert forbidden.status_code == 403
     client.post("/api/auth/logout", headers=auth_headers(client))
-    _login(client, "admin@test.local", "Admin12345")
+    _login(client, "admin@test.local", admin_password())
     headers = auth_headers(client)
     blocked = client.post("/api/admin/users/3/block", headers=headers)
     assert blocked.status_code == 200
@@ -403,4 +403,5 @@ def test_alembic_upgrade(tmp_path):
         "listing_favorites",
         "conversations",
         "messages",
+        "admin_files",
     } <= names

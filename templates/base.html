@@ -71,6 +71,7 @@
                 <a href="/watchlist" data-testid="nav-watchlist" role="menuitem">Избранные лоты</a>
                 {% if user.role == 'admin' %}
                   <a href="/admin" data-testid="nav-admin" role="menuitem">Админка</a>
+                  <a href="/admin/files" data-testid="nav-files" role="menuitem">Файлы</a>
                 {% endif %}
                 <form method="post" action="/logout">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

@@ -104,6 +104,7 @@ def enforce_csrf(request: Request, form_token: object | None = None) -> None:
 
 
 _FILE_KEYS = {"photos", "photo"}
+_FILE_LIST_KEYS = {"files"}
 _MULTI_KEYS = {"remove_image_ids"}
 
 
@@ -132,6 +133,13 @@ async def _parse_request(request: Request) -> tuple[dict, object | None, list]:
             continue
         if key == "avatar" and hasattr(value, "filename"):
             data["avatar"] = value
+            continue
+        if key in _FILE_LIST_KEYS and hasattr(value, "filename"):
+            bucket = data.get(key)
+            if not isinstance(bucket, list):
+                bucket = []
+            bucket.append(value)
+            data[key] = bucket
             continue
         if key in _FILE_KEYS and hasattr(value, "filename"):
             photos.append(value)

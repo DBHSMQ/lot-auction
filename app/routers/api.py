@@ -10,6 +10,7 @@ from app.database import get_db
 from app.deps import load_user, require_admin, require_user
 from app.errors import BusinessError, validation_error
 from app.models import Bid, Category, Listing, Lot, User, WatchItem
+from app.routers.files_api import router as files_router
 from app.routers.listings_api import router as listings_router
 from app.routers.messages_api import router as messages_router
 from app.present import bid_public, category_public, lot_public, user_public
@@ -55,6 +56,7 @@ from app.web import SESSION_COOKIE, enforce_csrf, parse_bool, read_body
 router = APIRouter(prefix="/api")
 router.include_router(listings_router)
 router.include_router(messages_router)
+router.include_router(files_router)
 
 
 def _lot_payload(db: Session, lot: Lot, viewer: User | None, *, with_bids: bool = False) -> dict:
@@ -397,8 +399,15 @@ async def api_category_delete(category_id: int, request: Request, db: Session = 
 
 
 @router.post("/testing/reset", tags=["testing"], summary="Очистить базу и заново засеять")
-def api_reset(db: Session = Depends(get_db)):
+def api_reset(request: Request, db: Session = Depends(get_db)):
     _ensure_testing()
+    import secrets
+
+    expected = (get_settings().test_reset_token or "").strip()
+    if expected:
+        supplied = request.headers.get("x-test-token") or ""
+        if len(supplied) != len(expected) or not secrets.compare_digest(supplied, expected):
+            raise BusinessError(403, "forbidden", texts.TEST_TOKEN)
     reset_database(db)
     return {"ok": True, "seeded": True}
 

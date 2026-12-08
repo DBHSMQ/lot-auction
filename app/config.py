@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     page_size: int = PAGE_SIZE_DEFAULT
     port: int = 8471
     seed_on_start: bool = True
+    admin_email: str = "admin@test.local"
+    admin_password: str = ""
+    test_reset_token: str = ""
+    max_upload_mb: int = 50
+    max_total_storage_mb: int = 3500
 
     @field_validator("database_url", mode="before")
     @classmethod

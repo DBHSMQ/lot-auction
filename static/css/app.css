@@ -553,6 +553,85 @@ button[data-testid="profile-avatar-delete"] {
   cursor: pointer;
 }
 button[data-testid="profile-avatar-delete"][hidden] { display: none; }
+.files-page { display: grid; gap: 1rem; }
+.quota-card, .dropzone, .files-search {
+  background: white;
+  border-radius: 24px;
+  padding: 1rem 1.1rem;
+  box-shadow: var(--shadow);
+}
+.quota-track {
+  height: 10px;
+  background: #e8edf5;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.quota-bar {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--gold);
+}
+.quota-bar.is-high { background: var(--danger); }
+.quota-card p { margin: 0.55rem 0 0; font-weight: 750; }
+.dropzone {
+  display: grid;
+  gap: 0.7rem;
+  border: 2px dashed #c9d3e4;
+  text-align: center;
+}
+.dropzone.is-over { border-color: var(--gold); background: #fffaf0; }
+.dropzone p { margin: 0; }
+.upload-progress[hidden] { display: none; }
+.files-search { box-shadow: var(--shadow-soft); }
+.file-list { display: grid; gap: 0.7rem; }
+.file-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+  background: white;
+  border-radius: 18px;
+  padding: 0.75rem 0.85rem;
+  box-shadow: var(--shadow-soft);
+}
+.file-copy { display: grid; gap: 0.15rem; min-width: 0; }
+.file-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.file-actions a, .file-actions button {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.4rem 0.75rem;
+  background: #f4f6fb;
+  font-weight: 750;
+  cursor: pointer;
+}
+.file-icon {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--peri);
+  font-weight: 800;
+}
+.file-icon::before { content: "файл"; font-size: 0.62rem; }
+.file-icon[data-kind="image"] { background: var(--peach); }
+.file-icon[data-kind="image"]::before { content: "фото"; }
+.file-icon[data-kind="video"] { background: var(--sand); }
+.file-icon[data-kind="video"]::before { content: "видео"; }
+.file-icon[data-kind="audio"] { background: var(--mint); }
+.file-icon[data-kind="audio"]::before { content: "звук"; }
+.file-icon[data-kind="pdf"] { background: #f8d0d0; }
+.file-icon[data-kind="pdf"]::before { content: "pdf"; }
+.file-icon[data-kind="text"] { background: #e7eefc; }
+.file-icon[data-kind="text"]::before { content: "текст"; }
+.file-icon[data-kind="archive"] { background: #efe4d4; }
+.file-icon[data-kind="archive"]::before { content: "архив"; }
+@media (max-width: 760px) {
+  .file-row { grid-template-columns: auto minmax(0, 1fr); }
+  .file-actions { grid-column: 1 / -1; }
+}
 .chat-head img.avatar { width: 4rem; height: 4rem; border-radius: 50%; }
 .thread-peer .avatar, .bubble-meta .avatar { width: 1.7rem; height: 1.7rem; }
 .seller-head a, .seller-inline a, .chat-head a { font-weight: 800; }

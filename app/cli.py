@@ -61,9 +61,11 @@ def seed_if_empty() -> None:
     reset_engine()
     db = get_sessionmaker()()
     try:
+        from app.services.admin_account import sync_admin
         from app.services.seed import seed
 
         seed(db)
+        sync_admin(db)
     finally:
         db.close()
 

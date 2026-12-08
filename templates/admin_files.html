@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Файлы{% endblock %}
+{% block content %}
+<article class="files-page" data-testid="files-page">
+  <h1>Файлы</h1>
+  <p class="lede">Любые файлы хранятся в базе, а не на диске сервера. Диск базы ограничен, поэтому у хранилища есть квота.</p>
+  <div
+    class="quota-card"
+    data-testid="files-quota"
+    data-used="{{ total_bytes }}"
+    data-quota="{{ quota_bytes }}"
+    role="progressbar"
+    aria-valuemin="0"
+    aria-valuemax="{{ quota_bytes }}"
+    aria-valuenow="{{ total_bytes }}"
+    aria-label="Занято место"
+  >
+    <div class="quota-track"><span class="quota-bar {% if quota_percent >= 90 %}is-high{% endif %}" style="width: {{ quota_percent }}%"></span></div>
+    <p data-testid="files-total" data-bytes="{{ total_bytes }}">Занято {{ total_label }} из {{ quota_label }}</p>
+  </div>
+  {% if form_error %}<p class="form-error" data-testid="form-error">{{ form_error }}</p>{% endif %}
+  <form class="dropzone" method="post" action="/admin/files" enctype="multipart/form-data" data-testid="files-dropzone">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <p>Перетащите файлы сюда или выберите их. Можно несколько сразу.</p>
+    <input name="files" type="file" multiple data-testid="files-input">
+    <div class="upload-progress" data-testid="files-upload-progress" hidden>
+      <div class="quota-track"><span class="quota-bar"></span></div>
+    </div>
+    <button class="cta" type="submit" data-testid="files-upload">Загрузить</button>
+  </form>
+  <form class="files-search" method="get" action="/admin/files">
+    <label>Поиск по имени
+      <input type="search" name="q" value="{{ query }}" data-testid="files-search" placeholder="Имя файла">
+    </label>
+  </form>
+  <div class="file-list" data-testid="files-list">
+    {% for item in files %}
+      <article class="file-row" data-testid="file-item" data-file-id="{{ item.id }}">
+        <span class="file-icon" data-kind="{{ item.kind }}" aria-hidden="true"></span>
+        <div class="file-copy">
+          <strong data-testid="file-name">{{ item.original_name }}</strong>
+          <span class="meta" data-testid="file-size" data-bytes="{{ item.size }}">{{ item.size_label }} · {{ item.uploaded_at_display }}</span>
+        </div>
+        <div class="file-actions">
+          <a href="{{ item.download_url }}" data-testid="file-download">Скачать</a>
+          <button type="button" data-testid="file-delete" data-file-id="{{ item.id }}" data-file-name="{{ item.original_name }}">Удалить</button>
+        </div>
+      </article>
+    {% else %}
+      <p class="empty" data-testid="files-empty">Файлов пока нет.</p>
+    {% endfor %}
+  </div>
+</article>
+{% endblock %}
+{% block scripts %}<script src="/static/js/files.js"></script>{% endblock %}

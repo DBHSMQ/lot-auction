@@ -297,7 +297,7 @@
 
 | id | email | пароль | имя | роль | блок |
 | --- | --- | --- | --- | --- | --- |
-| 1 | admin@test.local | Admin12345 | Администратор | admin | нет |
+| 1 | admin@test.local | из ADMIN_PASSWORD, не публикуется | Администратор | admin | нет |
 | 2 | user1@test.local | User12345 | Анна Ковалёва | user | нет |
 | 3 | user2@test.local | User12345 | Борис Левин | user | нет |
 | 4 | blocked@test.local | User12345 | Глеб Морозов | user | да |

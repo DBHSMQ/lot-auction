@@ -1,6 +1,6 @@
 from app import texts
 from app.constants import MESSAGE_MAX
-from tests.conftest import auth_headers
+from tests.conftest import admin_password, auth_headers
 
 
 def _reset(client):
@@ -132,7 +132,7 @@ def test_message_access_send_and_validation(client, db):
 
 def test_admin_header_is_compact(client):
     _reset(client)
-    _login(client, "admin@test.local", "Admin12345")
+    _login(client, "admin@test.local", admin_password())
     page = client.get("/").text
     for testid in (
         "nav-listings",
@@ -151,6 +151,7 @@ def test_admin_header_is_compact(client):
         "nav-favorites",
         "nav-watchlist",
         "nav-admin",
+        "nav-files",
         "nav-logout",
         "nav-user",
         "unread-badge",

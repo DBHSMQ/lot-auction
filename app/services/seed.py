@@ -20,12 +20,13 @@ from app.models import (
     WatchItem,
 )
 from app.security import hash_password, normalize_text, slugify
+from app.services.admin_account import admin_email, admin_password, sync_admin
 from app.services.avatars import initials_jpeg
 from app.services.images import clear_upload_dir, cover_png, write_image_bytes
 from app.services.listing_seed import LISTING_FAVORITES, LISTING_TREE, LISTINGS
 
 USERS = (
-    ("admin@test.local", "Admin12345", "Администратор", "admin", False),
+    ("admin@test.local", "", "Администратор", "admin", False),
     ("user1@test.local", "User12345", "Анна Ковалёва", "user", False),
     ("user2@test.local", "User12345", "Борис Левин", "user", False),
     ("blocked@test.local", "User12345", "Глеб Морозов", "user", True),
@@ -361,6 +362,9 @@ def seed(db: Session) -> None:
     moment = clock.now()
     users: list[User] = []
     for email, password, name, role, blocked in USERS:
+        if role == "admin":
+            email = admin_email()
+            password = admin_password()
         color = AVATAR_COLORS.get(email)
         avatar = initials_jpeg(name, color) if color else None
         user = User(
@@ -369,7 +373,7 @@ def seed(db: Session) -> None:
             display_name=name,
             role=role,
             is_blocked=blocked,
-            phone=PHONES[email],
+            phone=PHONES.get(email),
             avatar_content_type="image/jpeg" if avatar else None,
             avatar_bytes=avatar,
             created_at=moment,
@@ -592,42 +596,48 @@ def seed(db: Session) -> None:
     db.commit()
 
 
-def clear_all(db: Session) -> None:
+def clear_all(db: Session, *, keep_admin_files: bool = False) -> None:
+    """Сброс стенда не трогает admin_files: это хранилище администратора, не сид.
+
+    Внешнего ключа на users нет, иначе TRUNCATE users CASCADE стёр бы файлы.
+    """
+
     clear_upload_dir()
+    tables = [
+        "messages",
+        "conversations",
+        "listing_favorites",
+        "listing_images",
+        "listings",
+        "listing_categories",
+        "watchlist",
+        "bids",
+        "lot_images",
+        "lots",
+        "login_attempts",
+        "sessions",
+        "categories",
+        "users",
+    ]
+    if not keep_admin_files:
+        tables.insert(0, "admin_files")
     bind = db.get_bind()
     if bind.dialect.name == "sqlite":
-        for table in (
-            "messages",
-            "conversations",
-            "listing_favorites",
-            "listing_images",
-            "listings",
-            "listing_categories",
-            "watchlist",
-            "bids",
-            "lot_images",
-            "lots",
-            "login_attempts",
-            "sessions",
-            "categories",
-            "users",
-        ):
+        for table in tables:
             db.execute(text(f"DELETE FROM {table}"))
         exists = db.execute(text("SELECT name FROM sqlite_master WHERE name='sqlite_sequence'")).first()
         if exists:
-            db.execute(text("DELETE FROM sqlite_sequence"))
+            if keep_admin_files:
+                db.execute(text("DELETE FROM sqlite_sequence WHERE name != 'admin_files'"))
+            else:
+                db.execute(text("DELETE FROM sqlite_sequence"))
         db.commit()
     else:
-        db.execute(
-            text(
-                "TRUNCATE TABLE messages, conversations, listing_favorites, listing_images, listings, listing_categories, "
-                "watchlist, bids, lot_images, lots, login_attempts, "
-                "sessions, categories, users RESTART IDENTITY CASCADE"
-            )
-        )
+        db.execute(text("TRUNCATE TABLE " + ", ".join(tables) + " RESTART IDENTITY CASCADE"))
         db.commit()
 
 
 def reset_database(db: Session) -> None:
-    clear_all(db)
+    clear_all(db, keep_admin_files=True)
     seed(db)
+    sync_admin(db)

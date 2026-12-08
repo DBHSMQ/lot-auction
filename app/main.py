@@ -14,6 +14,7 @@ from app.database import get_sessionmaker
 from app.deps import load_user
 from app.errors import BusinessError
 from app.routers.api import router as api_router
+from app.routers.files_pages import router as files_pages_router
 from app.routers.listings_pages import router as listing_pages_router
 from app.routers.messages_pages import router as messages_pages_router
 from app.routers.pages import render, router as pages_router
@@ -97,6 +98,17 @@ def _install_openapi(app: FastAPI) -> None:
                 "new_password": {"type": "string"},
             },
         }
+        components["AdminFilesUpload"] = {
+            "type": "object",
+            "required": ["files"],
+            "properties": {
+                "files": {
+                    "type": "array",
+                    "items": {"type": "string", "format": "binary"},
+                    "description": "Один или несколько файлов любого типа. Размер одного файла — MAX_UPLOAD_MB, сумма всех файлов — не больше MAX_TOTAL_STORAGE_MB.",
+                }
+            },
+        }
         components["AvatarUpload"] = {
             "type": "object",
             "required": ["avatar"],
@@ -160,6 +172,12 @@ def _install_openapi(app: FastAPI) -> None:
             profile_patch = paths.get(profile_path, {}).get("patch")
             if profile_patch is not None:
                 profile_patch["requestBody"] = profile_body
+        files_post = paths.get("/api/admin/files", {}).get("post")
+        if files_post is not None:
+            files_post["requestBody"] = {
+                "required": True,
+                "content": {"multipart/form-data": {"schema": {"$ref": "#/components/schemas/AdminFilesUpload"}}},
+            }
         avatar_post = paths.get("/api/me/avatar", {}).get("post")
         if avatar_post is not None:
             avatar_post["requestBody"] = {
@@ -183,6 +201,7 @@ def create_app() -> FastAPI:
     app.include_router(pages_router)
     app.include_router(listing_pages_router)
     app.include_router(messages_pages_router)
+    app.include_router(files_pages_router)
     _install_openapi(app)
     app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
 

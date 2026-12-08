@@ -1,7 +1,7 @@
 from app import texts
 from app.services.images import solid_png
 from app.services.listing_seed import LISTINGS
-from tests.conftest import auth_headers, csrf
+from tests.conftest import admin_password, auth_headers, csrf
 
 
 def _reset(client):
@@ -331,7 +331,7 @@ def test_admin_moderates_listing(client):
     forbidden = client.get("/api/admin/listings")
     assert forbidden.status_code == 403
     client.post("/api/auth/logout", headers=auth_headers(client))
-    _login(client, "admin@test.local", "Admin12345")
+    _login(client, "admin@test.local", admin_password())
     headers = auth_headers(client)
     archived = client.post(
         "/api/admin/listings/2/status",
@@ -342,7 +342,7 @@ def test_admin_moderates_listing(client):
     assert archived.json()["status"] == "archived"
     client.post("/api/auth/logout", headers=headers)
     assert client.get("/api/listings/2").status_code == 404
-    _login(client, "admin@test.local", "Admin12345")
+    _login(client, "admin@test.local", admin_password())
     headers = auth_headers(client)
     assert client.get("/api/listings/2").status_code == 200
     board = client.get("/admin/listings?status=archived")

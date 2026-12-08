@@ -12,6 +12,8 @@ os.environ["UPLOAD_DIR"] = str(DATA / "uploads")
 os.environ["BCRYPT_ROUNDS"] = "4"
 os.environ["PAGE_SIZE"] = "8"
 os.environ["SEED_ON_START"] = "0"
+os.environ.setdefault("ADMIN_PASSWORD", "TestAdmin-99")
+os.environ.setdefault("ADMIN_EMAIL", "admin@test.local")
 
 from app.config import get_settings
 from app.database import Base, get_engine, get_sessionmaker, reset_engine
@@ -45,6 +47,16 @@ def _empty_db(db):
     clear_all(db)
     yield
     clear_all(db)
+
+
+@pytest.fixture(autouse=True)
+def _settings_cache():
+    yield
+    get_settings.cache_clear()
+
+
+def admin_password() -> str:
+    return get_settings().admin_password
 
 
 @pytest.fixture()
