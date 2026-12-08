@@ -208,7 +208,7 @@ python -m app.cli upgrade   # только миграции
 python -m app.cli seed      # сид, если пользователей ещё нет
 python -m app.cli reset     # полная пересборка данных
 python -m app.cli serve     # миграции, сид и сервер
-pytest                      # короткие проверки API, без Playwright
+pytest                      # API и раскладка панели файлов (для неё нужен Chrome)
 ```
 
 При старте `serve` сам ждёт PostgreSQL, накатывает Alembic и при `SEED_ON_START=1` наполняет пустую базу. Отдельный демон закрытия лотов не нужен: просроченные лоты закрываются, когда их читают каталог, карточка или live-опрос.

@@ -986,10 +986,11 @@ body[data-page="admin-files"] main { width: min(1440px, calc(100% - 1.5rem)); }
   .breadcrumbs { flex: 1 1 auto; flex-wrap: nowrap; overflow: hidden; }
   .breadcrumbs a:last-child { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .file-list[data-view="grid"] .row-meta { display: none; }
-  .drive-controls { flex: 1 1 100%; min-width: 0; }
-  .drive-controls form { flex: 1; min-width: 0; }
-  .search-field { flex: 1; min-width: 0; }
-  .search-field input { width: 100%; }
+  .drive-controls { flex: 1 1 100%; flex-wrap: wrap; align-items: center; min-width: 0; }
+  .drive-controls form { display: contents; }
+  .search-field { flex: 1 0 100%; width: 100%; min-width: 0; }
+  .search-field input { width: 100%; min-width: 0; max-width: 100%; }
+  .drive-controls .sort-select { width: auto; min-width: 6.5rem; flex: 0 0 auto; }
   .drive-fab {
     display: inline-grid;
     position: fixed;
