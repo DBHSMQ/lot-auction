@@ -648,7 +648,7 @@ body[data-page="admin-files"] main { width: min(1440px, calc(100% - 1.5rem)); }
 }
 .drive-bar[hidden] { display: none; }
 .breadcrumbs { display: flex; flex-wrap: wrap; gap: 0.15rem 0.35rem; align-items: center; min-width: 0; flex: 1; }
-.breadcrumbs a { font-weight: 600; color: var(--navy-soft); }
+.breadcrumbs a { font-weight: 600; color: var(--navy-soft); min-width: 0; }
 .breadcrumbs a:last-child { font-weight: 800; color: var(--navy); }
 .breadcrumbs a.is-drop { outline: 2px solid var(--gold); border-radius: 8px; }
 .drive-controls { display: flex; align-items: center; gap: 0.4rem; }
@@ -717,9 +717,16 @@ body[data-page="admin-files"] main { width: min(1440px, calc(100% - 1.5rem)); }
 .file-list tbody tr:hover td { background: #f7f9fc; }
 .file-list tbody tr.is-selected td { background: #eaf0fb; }
 .file-list tbody tr.is-drop td { outline: 2px solid var(--gold); outline-offset: -2px; }
-.name-cell { display: flex; align-items: center; gap: 0.55rem; min-width: 0; }
-.name-cell a { display: flex; align-items: center; gap: 0.55rem; min-width: 0; font-weight: 700; }
-.name-cell a span, .name-cell strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name-cell { display: flex; align-items: center; gap: 0.55rem; min-width: 0; max-width: 100%; }
+.name-cell a { display: flex; align-items: center; gap: 0.55rem; min-width: 0; max-width: 100%; font-weight: 700; }
+.name-cell a > span:last-child { min-width: 0; overflow: hidden; }
+[data-testid="folder-name"], [data-testid="file-name"] {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
 .row-meta { display: none; color: var(--muted); font-size: 0.75rem; font-weight: 600; }
 .file-icon { width: 1.7rem; height: 1.7rem; display: inline-grid; place-items: center; flex: none; }
 .file-icon svg { width: 1.35rem; height: 1.35rem; }
@@ -753,6 +760,27 @@ body[data-page="admin-files"] main { width: min(1440px, calc(100% - 1.5rem)); }
   padding: 1rem;
 }
 .drop-overlay[hidden] { display: none; }
+.drop-zone {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  margin-top: 0.75rem;
+  padding: 1rem;
+  border: 2px dashed #c5d0e0;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--navy);
+  text-align: center;
+  cursor: pointer;
+  font-weight: 700;
+}
+.drop-zone p { margin: 0; }
+.drop-zone .meta { color: var(--muted); font-weight: 650; }
+.drop-zone.is-over { border-color: var(--gold); background: #fffaf0; }
+.drop-zone.is-large { padding: 2rem 1rem 1.4rem; }
+.drop-zone .empty-state { background: transparent; box-shadow: none; padding: 0 0 0.4rem; }
+.drop-zone .file-icon svg { width: 2rem; height: 2rem; }
 .upload-panel {
   position: fixed;
   right: 1rem;
@@ -852,28 +880,91 @@ body[data-page="admin-files"] main { width: min(1440px, calc(100% - 1.5rem)); }
 .empty-state p { margin: 0; }
 .empty-state .meta { color: var(--muted); }
 .file-thumb { width: 100%; height: 92px; object-fit: cover; border-radius: 12px; background: #eef2f7; display: none; }
-.file-list[data-view="grid"] { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 0.7rem; background: transparent; box-shadow: none; overflow: visible; }
+.file-list[data-view="grid"] {
+  display: block;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
 .file-list[data-view="grid"] thead { display: none; }
-.file-list[data-view="grid"] tbody { display: contents; }
-.file-list[data-view="grid"] tr {
+.file-list[data-view="grid"] tbody {
   display: grid;
-  gap: 0.4rem;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.85rem;
+}
+.file-list[data-view="grid"] tr {
+  display: flex;
+  flex-direction: column;
   position: relative;
+  width: 100%;
+  min-width: 0;
+  min-height: 168px;
+  overflow: hidden;
   background: white;
   border-radius: 16px;
-  padding: 0.7rem;
+  padding: 0.75rem 0.7rem 0.65rem;
   box-shadow: var(--shadow-soft);
 }
-.file-list[data-view="grid"] td { border: 0; padding: 0; }
-.file-list[data-view="grid"] .col-size, .file-list[data-view="grid"] .col-date, .file-list[data-view="grid"] .col-menu { display: none; }
-.file-list[data-view="grid"] .col-check { position: absolute; top: 0.45rem; left: 0.45rem; width: auto; opacity: 0; }
-.file-list[data-view="grid"] tr:hover .col-check, .file-list[data-view="grid"] tr.is-selected .col-check { opacity: 1; }
-.file-list[data-view="grid"] .name-cell { display: grid; justify-items: center; text-align: center; }
-.file-list[data-view="grid"] .file-icon svg { width: 2.4rem; height: 2.4rem; }
-.file-list[data-view="grid"] .file-thumb { display: block; }
-.file-list[data-view="grid"] .file-icon:has(+ a .file-thumb), .file-list[data-view="grid"] .name-cell:has(.file-thumb) .file-icon { display: none; }
+.file-list[data-view="grid"] td {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+.file-list[data-view="grid"] .col-size,
+.file-list[data-view="grid"] .col-date { display: none; }
+.file-list[data-view="grid"] .col-check {
+  position: absolute;
+  top: 0.45rem;
+  left: 0.45rem;
+  z-index: 2;
+  width: auto;
+  opacity: 0;
+}
+.file-list[data-view="grid"] tr:hover .col-check,
+.file-list[data-view="grid"] tr.is-selected .col-check { opacity: 1; }
+.file-list[data-view="grid"] .col-menu {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  z-index: 2;
+  width: auto;
+}
+.file-list[data-view="grid"] .name-cell,
+.file-list[data-view="grid"] .name-cell a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  text-align: center;
+}
+.file-list[data-view="grid"] .file-icon,
+.file-list[data-view="grid"] .file-thumb {
+  width: 100%;
+  height: 84px;
+  margin-bottom: 0.45rem;
+}
+.file-list[data-view="grid"] .file-icon { display: grid; place-items: center; }
+.file-list[data-view="grid"] .file-icon svg { width: 3rem; height: 3rem; }
+.file-list[data-view="grid"] .file-thumb { display: block; object-fit: cover; }
+.file-list[data-view="grid"] .name-cell:has(.file-thumb) .file-icon { display: none; }
+.file-list[data-view="grid"] .row-meta { display: none; }
+.file-list[data-view="grid"] [data-testid="folder-name"],
+.file-list[data-view="grid"] [data-testid="file-name"] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  max-height: 2.5em;
+}
 @media (max-width: 1023px) {
-  .drive { grid-template-columns: 1fr; }
+  .drive { display: block; min-height: 0; }
   .drive-side {
     position: fixed;
     z-index: 40;
@@ -881,13 +972,24 @@ body[data-page="admin-files"] main { width: min(1440px, calc(100% - 1.5rem)); }
     bottom: 0;
     left: 0;
     width: min(300px, 88vw);
+    height: 100vh;
+    height: 100dvh;
     min-height: 0;
+    margin: 0;
     border-radius: 0 20px 20px 0;
-    transform: translateX(-105%);
+    transform: translateX(-110%);
     transition: transform 0.18s ease;
   }
   .drive-side.is-open { transform: none; }
-  .sidebar-toggle { display: inline-grid; }
+  .sidebar-toggle { display: inline-grid; flex: none; }
+  .drive-bar { flex-wrap: wrap; row-gap: 0.45rem; }
+  .breadcrumbs { flex: 1 1 auto; flex-wrap: nowrap; overflow: hidden; }
+  .breadcrumbs a:last-child { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-list[data-view="grid"] .row-meta { display: none; }
+  .drive-controls { flex: 1 1 100%; min-width: 0; }
+  .drive-controls form { flex: 1; min-width: 0; }
+  .search-field { flex: 1; min-width: 0; }
+  .search-field input { width: 100%; }
   .drive-fab {
     display: inline-grid;
     position: fixed;
@@ -903,9 +1005,8 @@ body[data-page="admin-files"] main { width: min(1440px, calc(100% - 1.5rem)); }
     box-shadow: 0 10px 24px rgba(224, 170, 48, 0.35);
   }
   .col-size, .col-date { display: none; }
-  .row-meta { display: block; margin-top: 0.1rem; }
-  .search-field input { width: 140px; }
-  .file-list[data-view="grid"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .row-meta { display: block; margin-top: 0.1rem; white-space: normal; }
+  .file-list[data-view="grid"] tbody { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); }
 }
 .chat-head img.avatar { width: 4rem; height: 4rem; border-radius: 50%; }
 .thread-peer .avatar, .bubble-meta .avatar { width: 1.7rem; height: 1.7rem; }

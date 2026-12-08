@@ -482,13 +482,8 @@ dropzone?.addEventListener("dragleave", () => {
   dragDepth = Math.max(0, dragDepth - 1);
   if (dragDepth === 0 && overlay) overlay.hidden = true;
 });
-dropzone?.addEventListener("drop", async (event) => {
-  if (event.dataTransfer?.types?.includes("application/x-lot-items") && event.target.closest("[data-drop-target]")) return;
-  dragDepth = 0;
-  if (overlay) overlay.hidden = true;
-  if (!event.dataTransfer?.types?.includes("Files")) return;
-  event.preventDefault();
-  const items = event.dataTransfer.items ? Array.from(event.dataTransfer.items) : [];
+async function ingestDrop(dataTransfer) {
+  const items = dataTransfer?.items ? Array.from(dataTransfer.items) : [];
   const entries = items.map((item) => item.webkitGetAsEntry?.()).filter(Boolean);
   if (entries.length) {
     const collected = [];
@@ -496,7 +491,44 @@ dropzone?.addEventListener("drop", async (event) => {
     uploadEntries(collected);
     return;
   }
-  uploadEntries(Array.from(event.dataTransfer.files || []).map((file) => ({ file, path: file.name })));
+  uploadEntries(Array.from(dataTransfer?.files || []).map((file) => ({ file, path: file.name })));
+}
+
+dropzone?.addEventListener("drop", (event) => {
+  if (event.dataTransfer?.types?.includes("application/x-lot-items") && event.target.closest("[data-drop-target]")) return;
+  if (event.target.closest("[data-testid='drop-zone']")) return;
+  dragDepth = 0;
+  if (overlay) overlay.hidden = true;
+  if (!event.dataTransfer?.types?.includes("Files")) return;
+  event.preventDefault();
+  ingestDrop(event.dataTransfer);
+});
+
+const dropZone = document.querySelector("[data-testid='drop-zone']");
+dropZone?.addEventListener("click", () => input?.click());
+dropZone?.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  event.preventDefault();
+  input?.click();
+});
+dropZone?.addEventListener("dragover", (event) => {
+  if (!event.dataTransfer?.types?.includes("Files")) return;
+  event.preventDefault();
+  event.stopPropagation();
+  dropZone.classList.add("is-over");
+});
+dropZone?.addEventListener("dragleave", (event) => {
+  if (event.currentTarget.contains(event.relatedTarget)) return;
+  dropZone.classList.remove("is-over");
+});
+dropZone?.addEventListener("drop", (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  dragDepth = 0;
+  dropZone.classList.remove("is-over");
+  if (overlay) overlay.hidden = true;
+  if (!event.dataTransfer?.types?.includes("Files")) return;
+  ingestDrop(event.dataTransfer);
 });
 
 contextMenu?.addEventListener("click", (event) => {

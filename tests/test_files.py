@@ -146,6 +146,7 @@ def test_files_access_upload_download_quota(client, monkeypatch):
         "create-menu",
         "upload-panel",
         "drop-overlay",
+        "drop-zone",
         "context-menu",
         "empty-state",
     ):
@@ -154,6 +155,7 @@ def test_files_access_upload_download_quota(client, monkeypatch):
     assert "3,4 ГБ" in page.text
     assert "Занято 0 Б из 3,4 ГБ" in page.text
     assert 'href="/admin/files"' in page.text
+    assert "Загрузятся в «Мои файлы»" in page.text
 
     headers = auth_headers(client)
     payload = bytes(range(256)) + "Привет".encode()
@@ -323,6 +325,8 @@ def test_folders_nest_move_zip_and_reset(client, monkeypatch):
     for testid in ("folder-item", "folder-name", "folder-open", "item-menu", "item-rename", "item-move", "item-delete", "item-checkbox", "file-item"):
         assert f'data-testid="{testid}"' in page.text
     assert 'data-testid="file-name"' in page.text
+    assert 'data-testid="drop-zone"' in page.text
+    assert "Загрузятся в «Документы»" in page.text
 
     archive = client.get(f"/api/admin/folders/{root_id}/download")
     assert archive.status_code == 200
