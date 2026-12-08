@@ -106,7 +106,48 @@ def _install_openapi(app: FastAPI) -> None:
                     "type": "array",
                     "items": {"type": "string", "format": "binary"},
                     "description": "Один или несколько файлов любого типа. Размер одного файла — MAX_UPLOAD_MB, сумма всех файлов — не больше MAX_TOTAL_STORAGE_MB.",
-                }
+                },
+                "folder_id": {
+                    "type": "integer",
+                    "nullable": True,
+                    "description": "Папка назначения. Пусто — корень «Мои файлы».",
+                },
+                "paths": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Относительные пути в том же порядке, что и files. Так загружается папка с вложенностью. Конфликт имени — 409.",
+                },
+            },
+        }
+        components["FolderWrite"] = {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+                "name": {"type": "string", "maxLength": 255},
+                "parent_id": {"type": "integer", "nullable": True, "description": "null — корень"},
+            },
+        }
+        components["FolderPatch"] = {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string"},
+                "parent_id": {"type": "integer", "nullable": True},
+            },
+        }
+        components["FilePatch"] = {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string"},
+                "folder_id": {"type": "integer", "nullable": True},
+            },
+        }
+        components["ItemsMove"] = {
+            "type": "object",
+            "required": ["folder_id"],
+            "properties": {
+                "file_ids": {"type": "array", "items": {"type": "integer"}},
+                "folder_ids": {"type": "array", "items": {"type": "integer"}},
+                "folder_id": {"type": "integer", "nullable": True, "description": "null — корень. Папку нельзя положить в саму себя."},
             },
         }
         components["AvatarUpload"] = {
@@ -177,6 +218,30 @@ def _install_openapi(app: FastAPI) -> None:
             files_post["requestBody"] = {
                 "required": True,
                 "content": {"multipart/form-data": {"schema": {"$ref": "#/components/schemas/AdminFilesUpload"}}},
+            }
+        folder_post = paths.get("/api/admin/folders", {}).get("post")
+        if folder_post is not None:
+            folder_post["requestBody"] = {
+                "required": True,
+                "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FolderWrite"}}},
+            }
+        folder_patch = paths.get("/api/admin/folders/{folder_id}", {}).get("patch")
+        if folder_patch is not None:
+            folder_patch["requestBody"] = {
+                "required": True,
+                "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FolderPatch"}}},
+            }
+        file_patch = paths.get("/api/admin/files/{file_id}", {}).get("patch")
+        if file_patch is not None:
+            file_patch["requestBody"] = {
+                "required": True,
+                "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FilePatch"}}},
+            }
+        move_post = paths.get("/api/admin/items/move", {}).get("post")
+        if move_post is not None:
+            move_post["requestBody"] = {
+                "required": True,
+                "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ItemsMove"}}},
             }
         avatar_post = paths.get("/api/me/avatar", {}).get("post")
         if avatar_post is not None:

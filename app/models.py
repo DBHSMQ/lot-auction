@@ -299,8 +299,23 @@ class Message(Base):
     sender: Mapped[User] = relationship()
 
 
+class AdminFolder(Base):
+    """Папка хранилища. parent_id пустой — это корень «Мои файлы»."""
+
+    __tablename__ = "admin_folders"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("admin_folders.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_utcnow_type)
+    created_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
 class AdminFile(Base):
-    """Файл администратора. Байты в базе: диск Fly стирается на каждом деплое."""
+    """Файл администратора. Байты в базе: диск Fly стирается на каждом деплое.
+
+    folder_id пустой — файл лежит в корне.
+    """
 
     __tablename__ = "admin_files"
 
@@ -311,4 +326,5 @@ class AdminFile(Base):
     sha256: Mapped[str] = mapped_column(String(64))
     uploaded_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_utcnow_type, index=True)
     uploaded_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    folder_id: Mapped[int | None] = mapped_column(ForeignKey("admin_folders.id", ondelete="CASCADE"), index=True)
     data: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)

@@ -620,6 +620,7 @@ def clear_all(db: Session, *, keep_admin_files: bool = False) -> None:
         "users",
     ]
     if not keep_admin_files:
+        tables.insert(0, "admin_folders")
         tables.insert(0, "admin_files")
     bind = db.get_bind()
     if bind.dialect.name == "sqlite":
@@ -628,7 +629,7 @@ def clear_all(db: Session, *, keep_admin_files: bool = False) -> None:
         exists = db.execute(text("SELECT name FROM sqlite_master WHERE name='sqlite_sequence'")).first()
         if exists:
             if keep_admin_files:
-                db.execute(text("DELETE FROM sqlite_sequence WHERE name != 'admin_files'"))
+                db.execute(text("DELETE FROM sqlite_sequence WHERE name NOT IN ('admin_files', 'admin_folders')"))
             else:
                 db.execute(text("DELETE FROM sqlite_sequence"))
         db.commit()

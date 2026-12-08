@@ -124,6 +124,22 @@ def test_files_access_upload_download_quota(client, monkeypatch):
         "files-total",
         "files-quota",
         "nav-files",
+        "files-breadcrumbs",
+        "breadcrumb-item",
+        "folder-create",
+        "folder-name-input",
+        "folder-create-submit",
+        "move-dialog",
+        "move-target",
+        "move-submit",
+        "select-all",
+        "bulk-bar",
+        "bulk-move",
+        "bulk-download",
+        "bulk-delete",
+        "view-toggle",
+        "files-upload-folder",
+        "sort-select",
     ):
         assert f'data-testid="{testid}"' in page.text
     assert 'data-quota="3670016000"' in page.text
@@ -210,3 +226,129 @@ def test_files_access_upload_download_quota(client, monkeypatch):
         assert path in paths
     assert "post" in paths["/api/admin/files"]
     assert "AdminFilesUpload" in spec["components"]["schemas"]
+
+
+def test_folders_nest_move_zip_and_reset(client, monkeypatch):
+    import io
+    import zipfile
+
+    _reset(client)
+    assert client.post("/api/admin/folders", json={"name": "Секрет"}).status_code == 401
+    _login(client, "user1@test.local", "User12345")
+    user_headers = auth_headers(client)
+    assert client.post("/api/admin/folders", headers=user_headers, json={"name": "Секрет"}).status_code == 403
+    client.post("/api/auth/logout", headers=user_headers)
+
+    _login(client)
+    headers = auth_headers(client)
+    created = client.post("/api/admin/folders", headers=headers, json={"name": "Документы"})
+    assert created.status_code == 200, created.text
+    root_id = created.json()["folder"]["id"]
+    nested = client.post("/api/admin/folders", headers=headers, json={"name": "Вложенная", "parent_id": root_id})
+    assert nested.status_code == 200, nested.text
+    nested_id = nested.json()["folder"]["id"]
+    deep = client.post("/api/admin/folders", headers=headers, json={"name": "Глубже", "parent_id": nested_id})
+    assert deep.status_code == 200
+    duplicate = client.post("/api/admin/folders", headers=headers, json={"name": "Документы"})
+    assert duplicate.status_code == 409
+    assert duplicate.json()["code"] == "name_taken"
+    invalid = client.post("/api/admin/folders", headers=headers, json={"name": "a/b"})
+    assert invalid.status_code == 422
+    assert client.post("/api/admin/folders", headers=headers, json={"name": ""}).status_code == 422
+    assert client.post("/api/admin/folders", headers=headers, json={"name": "я" * 256}).status_code == 422
+
+    cycle = client.patch(f"/api/admin/folders/{root_id}", headers=headers, json={"parent_id": nested_id})
+    assert cycle.status_code == 400
+    assert cycle.json()["code"] == "folder_cycle"
+    assert client.patch(f"/api/admin/folders/{root_id}", headers=headers, json={"parent_id": root_id}).status_code == 400
+
+    uploaded = client.post(
+        "/api/admin/files",
+        headers=headers,
+        data={"folder_id": str(root_id), "paths": "заметка.txt"},
+        files={"files": ("заметка.txt", b"hello", "text/plain")},
+    )
+    assert uploaded.status_code == 200, uploaded.text
+    file_id = uploaded.json()["items"][0]["id"]
+    again = client.post(
+        "/api/admin/files",
+        headers=headers,
+        data={"folder_id": str(root_id)},
+        files={"files": ("заметка.txt", b"no", "text/plain")},
+    )
+    assert again.status_code == 409
+
+    other = client.post(
+        "/api/admin/files",
+        headers=headers,
+        files={"files": ("заметка.txt", b"root", "text/plain")},
+    )
+    assert other.status_code == 200, other.text
+    other_id = other.json()["items"][0]["id"]
+    conflict = client.patch(f"/api/admin/files/{other_id}", headers=headers, json={"folder_id": root_id})
+    assert conflict.status_code == 409
+
+    moved = client.patch(f"/api/admin/files/{other_id}", headers=headers, json={"name": "другая.txt", "folder_id": nested_id})
+    assert moved.status_code == 200, moved.text
+    children = client.get(f"/api/admin/folders/{nested_id}/children").json()
+    assert [row["original_name"] for row in children["files"]] == ["другая.txt"]
+    root_children = client.get("/api/admin/folders/root/children?sort=name").json()
+    assert [row["name"] for row in root_children["folders"]] == ["Документы"]
+    assert any(row["id"] == file_id for row in client.get(f"/api/admin/folders/{root_id}/children").json()["files"])
+    assert root_children["breadcrumbs"][0]["name"] == "Мои файлы"
+
+    extra = client.post("/api/admin/files", headers=headers, files={"files": ("ещё.txt", b"more", "text/plain")})
+    extra_id = extra.json()["items"][0]["id"]
+    bulk = client.post(
+        "/api/admin/items/move",
+        headers=headers,
+        json={"file_ids": [extra_id], "folder_ids": [deep.json()["folder"]["id"]], "folder_id": nested_id},
+    )
+    assert bulk.status_code == 200, bulk.text
+    after_bulk = client.get(f"/api/admin/folders/{nested_id}/children").json()
+    assert {row["original_name"] for row in after_bulk["files"]} == {"другая.txt", "ещё.txt"}
+    assert any(row["name"] == "Глубже" for row in after_bulk["folders"])
+
+    page = client.get(f"/admin/files/f/{root_id}")
+    assert page.status_code == 200
+    for testid in ("folder-item", "folder-name", "folder-open", "item-menu", "item-rename", "item-move", "item-delete", "item-checkbox", "file-item"):
+        assert f'data-testid="{testid}"' in page.text
+    assert 'data-testid="file-name"' in page.text
+
+    archive = client.get(f"/api/admin/folders/{root_id}/download")
+    assert archive.status_code == 200
+    assert archive.headers["content-type"].startswith("application/zip")
+    packed = zipfile.ZipFile(io.BytesIO(archive.content))
+    assert "Документы/заметка.txt" in packed.namelist()
+    assert packed.read("Документы/заметка.txt") == b"hello"
+    assert "Документы/Вложенная/другая.txt" in packed.namelist()
+
+    tree = client.post(
+        "/api/admin/files",
+        headers=headers,
+        data={"paths": "альбом/лето/фото.txt"},
+        files={"files": ("фото.txt", "снимок".encode(), "text/plain")},
+    )
+    assert tree.status_code == 200, tree.text
+    album = client.get("/api/admin/folders/root/children").json()
+    album_id = next(row["id"] for row in album["folders"] if row["name"] == "альбом")
+    summer = client.get(f"/api/admin/folders/{album_id}/children").json()
+    summer_id = next(row["id"] for row in summer["folders"] if row["name"] == "лето")
+    photo = client.get(f"/api/admin/folders/{summer_id}/children").json()["files"][0]
+    assert photo["original_name"] == "фото.txt"
+    assert client.get(photo["download_url"]).content == "снимок".encode()
+
+    used = client.get("/api/admin/files").json()["total_bytes"]
+    removed = client.delete(f"/api/admin/folders/{album_id}", headers=headers)
+    assert removed.status_code == 200, removed.text
+    assert removed.json()["deleted_files"] >= 1
+    assert client.get("/api/admin/files").json()["total_bytes"] == used - len("снимок".encode())
+    assert client.get(f"/api/admin/folders/{album_id}/children").status_code == 404
+
+    kept_folder = root_id
+    kept_file = file_id
+    _reset(client)
+    _login(client)
+    survived = client.get("/api/admin/folders/root/children").json()
+    assert any(row["id"] == kept_folder for row in survived["folders"])
+    assert client.get(f"/api/admin/files/{kept_file}/download").content == b"hello"

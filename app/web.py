@@ -105,7 +105,7 @@ def enforce_csrf(request: Request, form_token: object | None = None) -> None:
 
 _FILE_KEYS = {"photos", "photo"}
 _FILE_LIST_KEYS = {"files"}
-_MULTI_KEYS = {"remove_image_ids"}
+_MULTI_KEYS = {"remove_image_ids", "paths"}
 
 
 async def _parse_request(request: Request) -> tuple[dict, object | None, list]:

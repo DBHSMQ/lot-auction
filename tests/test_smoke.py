@@ -404,4 +404,7 @@ def test_alembic_upgrade(tmp_path):
         "conversations",
         "messages",
         "admin_files",
+        "admin_folders",
     } <= names
+    file_columns = {column["name"] for column in inspect(create_engine(url)).get_columns("admin_files")}
+    assert "folder_id" in file_columns
