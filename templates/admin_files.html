@@ -1,151 +1,284 @@
 {% extends "base.html" %}
+{% macro icon(kind) %}
+<svg viewBox="0 0 24 24" aria-hidden="true">
+  {% if kind == 'folder' %}
+    <path fill="#e4b23c" d="M3.5 7.2A2.2 2.2 0 0 1 5.7 5h3.2l1.6 1.7h7.8a2.2 2.2 0 0 1 2.2 2.2v8.4a2.2 2.2 0 0 1-2.2 2.2H5.7a2.2 2.2 0 0 1-2.2-2.2V7.2z"/>
+  {% elif kind == 'image' %}
+    <rect x="3.5" y="4.5" width="17" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    <circle cx="9" cy="9" r="1.4" fill="currentColor"/>
+    <path d="M4.5 16.5 9 12l3 2.8 2.2-2 5.3 4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+  {% elif kind == 'pdf' %}
+    <path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5z" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    <path d="M14 3.8V8h4" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    <path d="M8 15.5c1.2-2.2 2.2-2.2 3.2 0 .8 1.6 1.6 1.6 2.6-.2" fill="none" stroke="#b42318" stroke-width="1.6" stroke-linecap="round"/>
+  {% elif kind == 'doc' %}
+    <path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5z" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    <path d="M8.5 12h7M8.5 15.5h7M8.5 19h4.5" fill="none" stroke="#2f6fde" stroke-width="1.6" stroke-linecap="round"/>
+  {% elif kind == 'sheet' %}
+    <rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    <path d="M4 9.5h16M4 14.5h16M9.5 4v16M14.5 4v16" fill="none" stroke="#1d6b52" stroke-width="1.4"/>
+  {% elif kind == 'archive' %}
+    <path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5z" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    <path d="M12 8.5v8M10.2 14.2 12 16.2l1.8-2" fill="none" stroke="#9a6b2f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  {% elif kind == 'video' %}
+    <rect x="3.5" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    <path d="M15.5 10.5 20.5 8v8l-5-2.5z" fill="currentColor"/>
+  {% elif kind == 'audio' %}
+    <path d="M9 16.5a2.5 2.5 0 1 1-2-2.45V6.5l10-2v8.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+    <circle cx="17" cy="14.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+  {% elif kind == 'code' %}
+    <path d="M9 8.5 5.5 12 9 15.5M15 8.5 18.5 12 15 15.5M13 6.5l-2 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  {% else %}
+    <path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5z" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    <path d="M14 3.8V8h4" fill="none" stroke="currentColor" stroke-width="1.7"/>
+  {% endif %}
+</svg>
+{% endmacro %}
+{% macro glyph(kind, name) %}
+  {% set ext = (name.rsplit('.', 1)[-1] if '.' in name else '')|lower %}
+  {% if kind == 'folder' %}{{ icon('folder') }}
+  {% elif ext in ['doc', 'docx', 'odt', 'rtf'] %}{{ icon('doc') }}
+  {% elif ext in ['xls', 'xlsx', 'csv', 'ods'] %}{{ icon('sheet') }}
+  {% elif ext in ['js', 'ts', 'py', 'json', 'html', 'css', 'xml', 'yml', 'yaml', 'sh', 'md'] %}{{ icon('code') }}
+  {% elif kind == 'image' %}{{ icon('image') }}
+  {% elif kind == 'pdf' or ext == 'pdf' %}{{ icon('pdf') }}
+  {% elif kind == 'video' %}{{ icon('video') }}
+  {% elif kind == 'audio' %}{{ icon('audio') }}
+  {% elif kind == 'archive' %}{{ icon('archive') }}
+  {% else %}{{ icon('file') }}
+  {% endif %}
+{% endmacro %}
+{% macro count_label(n) %}
+  {% set n = n|int %}
+  {% set n100 = n % 100 %}
+  {% set n10 = n % 10 %}
+  {% if 11 <= n100 <= 14 %}{{ n }} элементов
+  {% elif n10 == 1 %}{{ n }} элемент
+  {% elif 2 <= n10 <= 4 %}{{ n }} элемента
+  {% else %}{{ n }} элементов
+  {% endif %}
+{% endmacro %}
 {% block title %}{{ current_name }}{% endblock %}
 {% block content %}
-<article
-  class="files-page"
-  data-testid="files-page"
-  data-folder-id="{{ current_id or '' }}"
-  data-sort="{{ sort }}"
->
-  <div
-    class="quota-card"
-    data-testid="files-quota"
-    data-used="{{ total_bytes }}"
-    data-quota="{{ quota_bytes }}"
-    role="progressbar"
-    aria-valuemin="0"
-    aria-valuemax="{{ quota_bytes }}"
-    aria-valuenow="{{ total_bytes }}"
-    aria-label="Занято место"
-  >
-    <div class="quota-track"><span class="quota-bar {% if quota_percent >= 90 %}is-high{% endif %}" style="width: {{ quota_percent }}%"></span></div>
-    <p data-testid="files-total" data-bytes="{{ total_bytes }}">Занято {{ total_label }} из {{ quota_label }}</p>
+<article class="drive" data-testid="files-page" data-folder-id="{{ current_id or '' }}" data-sort="{{ sort }}" data-folder-name="{{ current_name }}">
+  <aside class="drive-side" data-testid="sidebar">
+    <button class="create-toggle" type="button" data-create-toggle>+ Создать</button>
+    <nav class="folder-tree" data-testid="folder-tree" aria-label="Папки">
+      <div class="tree-row" data-testid="tree-item" data-folder-id="" data-depth="0" {% if tree %}data-has-children="1"{% endif %}>
+        {% if tree %}<button class="tree-toggle" type="button" data-tree-toggle aria-label="Свернуть">▾</button>{% else %}<span class="tree-toggle"></span>{% endif %}
+        <a href="/admin/files{% if sort != 'name' %}?sort={{ sort }}{% endif %}" class="{% if not current_id %}is-current{% endif %}" data-drop-target="1" data-folder-id="">
+          <span class="file-icon">{{ icon('folder') }}</span>
+          <span>Мои файлы</span>
+        </a>
+      </div>
+      {% for node in tree %}
+        {% set next = tree[loop.index0 + 1] if loop.index0 + 1 < tree|length else none %}
+        <div class="tree-row" data-testid="tree-item" data-folder-id="{{ node.id }}" data-depth="{{ node.depth }}" {% if next and next.depth > node.depth %}data-has-children="1"{% endif %}>
+          {% if next and next.depth > node.depth %}
+            <button class="tree-toggle" type="button" data-tree-toggle aria-label="Свернуть">▾</button>
+          {% else %}
+            <span class="tree-toggle"></span>
+          {% endif %}
+          <a href="/admin/files/f/{{ node.id }}{% if sort != 'name' %}?sort={{ sort }}{% endif %}" class="{% if current_id == node.id %}is-current{% endif %}" style="padding-left: {{ (node.depth - 1) * 0.7 }}rem" data-drop-target="1" data-folder-id="{{ node.id }}">
+            <span class="file-icon">{{ icon('folder') }}</span>
+            <span>{{ node.name }}</span>
+          </a>
+        </div>
+      {% endfor %}
+    </nav>
+    <div
+      class="drive-quota"
+      data-testid="files-quota"
+      data-used="{{ total_bytes }}"
+      data-quota="{{ quota_bytes }}"
+      role="progressbar"
+      aria-valuemin="0"
+      aria-valuemax="{{ quota_bytes }}"
+      aria-valuenow="{{ total_bytes }}"
+      aria-label="Занято место"
+    >
+      <div class="quota-track"><span class="quota-bar {% if quota_percent >= 90 %}is-high{% endif %}" style="width: {{ quota_percent }}%"></span></div>
+      <p data-testid="files-total" data-bytes="{{ total_bytes }}">Занято {{ total_label }} из {{ quota_label }}</p>
+    </div>
+  </aside>
+  <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-label="Папки">
+    <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+  </button>
+  <button class="drive-fab" type="button" data-create-toggle aria-label="Создать">+</button>
+  <div class="create-pop" data-testid="create-menu" hidden>
+    <button type="button" data-testid="folder-create">Новая папка</button>
+    <button type="button" data-testid="files-upload">Загрузить файлы</button>
+    <button type="button" data-folder-pick>Загрузить папку</button>
   </div>
-  <nav class="breadcrumbs" data-testid="files-breadcrumbs" aria-label="Путь">
-    {% for crumb in breadcrumbs %}
-      <a
-        href="{{ crumb.href }}{% if sort != 'name' %}?sort={{ sort }}{% endif %}"
-        data-testid="breadcrumb-item"
-        data-folder-id="{{ crumb.id if crumb.id is not none else '' }}"
-        data-drop-target="1"
-      >{{ crumb.name }}</a>
-    {% endfor %}
-  </nav>
-  <h1>{{ current_name }}</h1>
-  <p class="meta">{{ summary }}{% if searching %} · поиск по всем папкам{% endif %}</p>
-  {% if form_error %}<p class="form-error" data-testid="form-error">{{ form_error }}</p>{% endif %}
-  <div class="files-toolbar">
-    <form class="dropzone" method="post" action="/admin/files" enctype="multipart/form-data" data-testid="files-dropzone">
+  <section class="drive-main" data-testid="files-dropzone">
+    <div class="drive-bar" data-testid="files-toolbar">
+      <nav class="breadcrumbs" data-testid="files-breadcrumbs" aria-label="Путь">
+        {% for crumb in breadcrumbs %}
+          <a href="{{ crumb.href }}{% if sort != 'name' %}?sort={{ sort }}{% endif %}" data-testid="breadcrumb-item" data-folder-id="{{ crumb.id if crumb.id is not none else '' }}" data-drop-target="1">{{ crumb.name }}</a>
+          {% if not loop.last %}<span aria-hidden="true">/</span>{% endif %}
+        {% endfor %}
+      </nav>
+      <div class="drive-controls">
+        <form method="get" action="{{ '/admin/files' if not current_id else '/admin/files/f/' ~ current_id }}">
+          <label class="search-field">
+            <svg viewBox="0 0 24 24" width="16" height="16"><circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 16.5 20 20.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <input type="search" name="q" value="{{ query }}" data-testid="files-search" placeholder="Поиск" aria-label="Поиск">
+          </label>
+          <select class="sort-select" name="sort" data-testid="sort-select" aria-label="Сортировка">
+            <option value="name" {% if sort == 'name' %}selected{% endif %}>Имя</option>
+            <option value="date" {% if sort == 'date' %}selected{% endif %}>Дата</option>
+            <option value="size" {% if sort == 'size' %}selected{% endif %}>Размер</option>
+          </select>
+        </form>
+        <button class="icon-button" type="button" data-testid="view-toggle" aria-pressed="false" aria-label="Плитка">
+          <svg viewBox="0 0 24 24" width="18" height="18"><rect x="4" y="4" width="6.5" height="6.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="drive-bar bulk-bar" data-testid="bulk-bar" hidden>
+      <span data-selected-label>Выбрано: 0</span>
+      <button type="button" data-testid="bulk-move">Переместить</button>
+      <button type="button" data-testid="bulk-download">Скачать</button>
+      <button class="is-danger" type="button" data-testid="bulk-delete">Удалить</button>
+      <button type="button" data-clear-selection aria-label="Снять выбор">✕</button>
+    </div>
+    {% if form_error %}<p class="form-error" data-testid="form-error">{{ form_error }}</p>{% endif %}
+    {% if searching %}<p class="meta">Результаты по всем папкам</p>{% endif %}
+    <table class="file-list" data-testid="files-list" data-view="list" {% if not folders and not files %}hidden{% endif %}>
+      <thead>
+        <tr>
+          <th class="col-check"><input type="checkbox" data-testid="select-all" aria-label="Выбрать все"></th>
+          <th>Имя</th>
+          <th class="col-size">Размер</th>
+          <th class="col-date">Изменён</th>
+          <th class="col-menu"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in folders %}
+          {% set count = item.files_count + item.folders_count %}
+          <tr class="file-row" data-testid="folder-item" data-kind="folder" data-folder-id="{{ item.id }}" data-name="{{ item.name }}" data-files-count="{{ item.files_count }}" data-folders-count="{{ item.folders_count }}" data-href="{{ item.href }}{% if sort != 'name' %}?sort={{ sort }}{% endif %}" draggable="true" data-drop-target="1">
+            <td class="col-check"><input type="checkbox" data-testid="item-checkbox" data-kind="folder" data-id="{{ item.id }}"></td>
+            <td>
+              <div class="name-cell">
+                <a href="{{ item.href }}{% if sort != 'name' %}?sort={{ sort }}{% endif %}" data-testid="folder-open">
+                  <span class="file-icon">{{ icon('folder') }}</span>
+                  <span>
+                    <span data-testid="folder-name">{{ item.name }}</span>
+                    <span class="row-meta">{{ count_label(count) }} · {{ item.created_at_display }}{% if searching %} · {{ item.path }}{% endif %}</span>
+                  </span>
+                </a>
+              </div>
+            </td>
+            <td class="col-size" data-testid="file-size" data-bytes="{{ item.size }}">{{ count_label(count) }}</td>
+            <td class="col-date">{{ item.created_at_display }}{% if searching %}<div class="meta">{{ item.path }}</div>{% endif %}</td>
+            <td class="col-menu"><button class="menu-button" type="button" data-testid="item-menu" aria-label="Действия">⋮</button></td>
+          </tr>
+        {% endfor %}
+        {% for item in files %}
+          <tr class="file-row" data-testid="file-item" data-kind="file" data-file-id="{{ item.id }}" data-name="{{ item.original_name }}" data-href="{{ item.download_url }}" draggable="true">
+            <td class="col-check"><input type="checkbox" data-testid="item-checkbox" data-kind="file" data-id="{{ item.id }}"></td>
+            <td>
+              <div class="name-cell">
+                {% if item.kind == 'image' %}<img class="file-thumb" src="{{ item.download_url }}?inline=1" alt="">{% endif %}
+                <a href="{{ item.download_url }}" data-testid="file-download">
+                  <span class="file-icon">{{ glyph(item.kind, item.original_name) }}</span>
+                  <span>
+                    <strong data-testid="file-name">{{ item.original_name }}</strong>
+                    <span class="row-meta">{{ item.size_label }} · {{ item.uploaded_at_display }}{% if item.path %} · {{ item.path }}{% endif %}</span>
+                  </span>
+                </a>
+              </div>
+            </td>
+            <td class="col-size" data-testid="file-size" data-bytes="{{ item.size }}">{{ item.size_label }}</td>
+            <td class="col-date">{{ item.uploaded_at_display }}{% if item.path %}<div class="meta">{{ item.path }}</div>{% endif %}</td>
+            <td class="col-menu"><button class="menu-button" type="button" data-testid="item-menu" aria-label="Действия">⋮</button></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if not folders and not files %}
+      <div class="empty-state" data-testid="empty-state">
+        <span class="file-icon">{{ icon('folder') }}</span>
+        <p data-testid="files-empty">{% if searching %}Ничего не найдено{% else %}Папка пуста{% endif %}</p>
+        {% if not searching %}<p class="meta">Перетащите файлы сюда или нажмите «Создать»</p>{% endif %}
+      </div>
+    {% endif %}
+    <form class="visually-hidden" method="post" action="/admin/files" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="folder_id" value="{{ current_id or '' }}">
-      <p>Перетащите файлы или папку сюда</p>
-      <label>Загрузить файлы
-        <input name="files" type="file" multiple data-testid="files-input">
+      <input name="files" type="file" multiple data-testid="files-input">
+      <input type="file" multiple webkitdirectory directory data-testid="files-upload-folder">
+    </form>
+    <div class="drop-overlay" data-testid="drop-overlay" hidden>
+      <p>Отпустите, чтобы загрузить в «{{ current_name }}»</p>
+    </div>
+  </section>
+  <aside class="upload-panel" data-testid="upload-panel" hidden>
+    <header>
+      <span data-upload-title>Загрузка</span>
+      <button type="button" data-upload-collapse aria-label="Свернуть">–</button>
+      <button type="button" data-upload-close aria-label="Закрыть">✕</button>
+    </header>
+    <div class="upload-rows" data-testid="files-upload-progress"></div>
+  </aside>
+  <div class="context-menu" data-testid="context-menu" hidden role="menu">
+    <button type="button" data-menu="open">Открыть</button>
+    <button type="button" data-menu="download">Скачать</button>
+    <button type="button" data-menu="zip">Скачать zip</button>
+    <button type="button" data-testid="item-rename">Переименовать</button>
+    <button type="button" data-testid="item-move">Переместить</button>
+    <button class="is-danger" type="button" data-testid="item-delete">Удалить</button>
+    <button class="is-danger" type="button" data-testid="file-delete" hidden>Удалить</button>
+  </div>
+  <div class="modal-back" data-testid="folder-create-panel" hidden>
+    <form class="modal-card" data-testid="folder-create-form">
+      <h2>Новая папка</h2>
+      <label>Имя
+        <input name="name" data-testid="folder-name-input" maxlength="255" placeholder="Без названия" autofocus>
       </label>
-      <label>Загрузить папку
-        <input type="file" multiple webkitdirectory directory data-testid="files-upload-folder">
-      </label>
-      <div class="upload-progress" data-testid="files-upload-progress" hidden>
-        <div class="quota-track"><span class="quota-bar"></span></div>
+      <div class="modal-actions">
+        <button class="ghost-button" type="button" data-close>Отмена</button>
+        <button class="cta" type="submit" data-testid="folder-create-submit">Создать</button>
       </div>
-      <button class="cta" type="submit" data-testid="files-upload">Загрузить файлы</button>
     </form>
-    <div class="files-tools">
-      <button type="button" data-testid="folder-create">Новая папка</button>
-      <form class="files-search" method="get" action="{{ '/admin/files' if not current_id else '/admin/files/f/' ~ current_id }}">
-        <label>Поиск
-          <input type="search" name="q" value="{{ query }}" data-testid="files-search" placeholder="Имя во всех папках">
-        </label>
-        <label>Сортировка
-          <select name="sort" data-testid="sort-select">
-            <option value="name" {% if sort == 'name' %}selected{% endif %}>По имени</option>
-            <option value="date" {% if sort == 'date' %}selected{% endif %}>По дате</option>
-            <option value="size" {% if sort == 'size' %}selected{% endif %}>По размеру</option>
-          </select>
-        </label>
-      </form>
-      <button type="button" data-testid="view-toggle" aria-pressed="false">Плитка</button>
-      <label class="select-all"><input type="checkbox" data-testid="select-all"> Все</label>
-    </div>
   </div>
-  <div class="files-dialog" data-testid="folder-create-panel" hidden>
-    <form data-testid="folder-create-form">
-      <label>Имя папки
-        <input name="name" data-testid="folder-name-input" maxlength="255" placeholder="Новая папка">
+  <div class="modal-back" data-rename-dialog hidden>
+    <form class="modal-card" data-rename-form>
+      <h2>Переименовать</h2>
+      <label>Имя
+        <input name="name" data-rename-input maxlength="255">
       </label>
-      <button type="submit" data-testid="folder-create-submit">Создать</button>
+      <div class="modal-actions">
+        <button class="ghost-button" type="button" data-close>Отмена</button>
+        <button class="cta" type="submit">Сохранить</button>
+      </div>
     </form>
   </div>
-  <div class="files-dialog" data-testid="move-dialog" hidden>
-    <p>Куда переместить</p>
-    <div class="move-tree">
-      <button type="button" data-testid="move-target" data-folder-id="">Мои файлы</button>
-      {% for node in tree %}
-        <button type="button" data-testid="move-target" data-folder-id="{{ node.id }}" style="padding-left: {{ node.depth }}rem">{{ node.name }}</button>
-      {% endfor %}
+  <form class="modal-back" data-testid="move-dialog" hidden>
+    <div class="modal-card" role="dialog" aria-labelledby="move-title">
+      <h2 id="move-title">Переместить</h2>
+      <div class="move-tree">
+        <button type="button" data-testid="move-target" data-folder-id="">Мои файлы</button>
+        {% for node in tree %}
+          <button type="button" data-testid="move-target" data-folder-id="{{ node.id }}" style="padding-left: {{ node.depth }}rem">{{ node.name }}</button>
+        {% endfor %}
+      </div>
+      <div class="modal-actions">
+        <button class="ghost-button" type="button" data-close>Отмена</button>
+        <button class="cta" type="submit" data-testid="move-submit">Переместить</button>
+      </div>
     </div>
-    <button type="button" data-testid="move-submit">Переместить сюда</button>
-  </div>
-  <div class="bulk-bar" data-testid="bulk-bar" hidden>
-    <button type="button" data-testid="bulk-move">Переместить</button>
-    <button type="button" data-testid="bulk-download">Скачать</button>
-    <button type="button" data-testid="bulk-delete">Удалить</button>
-  </div>
-  <div class="file-list" data-testid="files-list" data-view="list">
-    {% for item in folders %}
-      <article
-        class="file-row folder-row"
-        data-testid="folder-item"
-        data-kind="folder"
-        data-folder-id="{{ item.id }}"
-        data-name="{{ item.name }}"
-        data-files-count="{{ item.files_count }}"
-        data-folders-count="{{ item.folders_count }}"
-        draggable="true"
-        data-drop-target="1"
-      >
-        <input type="checkbox" data-testid="item-checkbox" data-kind="folder" data-id="{{ item.id }}">
-        <span class="file-icon" data-kind="folder" aria-hidden="true"></span>
-        <div class="file-copy">
-          <a href="{{ item.href }}{% if sort != 'name' %}?sort={{ sort }}{% endif %}" data-testid="folder-open"><strong data-testid="folder-name">{{ item.name }}</strong></a>
-          <span class="meta" data-testid="file-size" data-bytes="{{ item.size }}">{{ item.size_label }} · {{ item.files_count }} файлов · {{ item.folders_count }} папок{% if searching %} · {{ item.path }}{% endif %}</span>
-        </div>
-        <div class="file-actions">
-          <button type="button" data-testid="item-menu" aria-label="Действия">⋮</button>
-          <div class="entry-menu" hidden>
-            <button type="button" data-testid="item-rename">Переименовать</button>
-            <button type="button" data-testid="item-move">Переместить</button>
-            <button type="button" data-testid="item-delete">Удалить</button>
-          </div>
-        </div>
-      </article>
-    {% endfor %}
-    {% for item in files %}
-      <article class="file-row" data-testid="file-item" data-kind="file" data-file-id="{{ item.id }}" data-name="{{ item.original_name }}" draggable="true">
-        <input type="checkbox" data-testid="item-checkbox" data-kind="file" data-id="{{ item.id }}">
-        {% if item.kind == 'image' %}
-          <img class="file-thumb" src="{{ item.download_url }}?inline=1" alt="">
-        {% endif %}
-        <span class="file-icon" data-kind="{{ item.kind }}" aria-hidden="true"></span>
-        <div class="file-copy">
-          <strong data-testid="file-name">{{ item.original_name }}</strong>
-          <span class="meta" data-testid="file-size" data-bytes="{{ item.size }}">{{ item.size_label }} · {{ item.uploaded_at_display }}{% if item.path %} · {{ item.path }}{% endif %}</span>
-        </div>
-        <div class="file-actions">
-          <a href="{{ item.download_url }}" data-testid="file-download">Скачать</a>
-          <button type="button" data-testid="file-delete" data-file-id="{{ item.id }}" data-file-name="{{ item.original_name }}">Удалить</button>
-          <button type="button" data-testid="item-menu" aria-label="Действия">⋮</button>
-          <div class="entry-menu" hidden>
-            <button type="button" data-testid="item-rename">Переименовать</button>
-            <button type="button" data-testid="item-move">Переместить</button>
-            <button type="button" data-testid="item-delete">Удалить</button>
-          </div>
-        </div>
-      </article>
-    {% endfor %}
-    {% if not folders and not files %}
-      <p class="empty" data-testid="files-empty">{% if searching %}Ничего не найдено.{% else %}Папка пуста.{% endif %}</p>
-    {% endif %}
+  </form>
+  <div class="modal-back" data-delete-dialog hidden>
+    <form class="modal-card">
+      <h2>Удалить</h2>
+      <p data-delete-text></p>
+      <div class="modal-actions">
+        <button class="ghost-button" type="button" data-close>Отмена</button>
+        <button class="is-danger" type="submit">Удалить</button>
+      </div>
+    </form>
   </div>
 </article>
 {% endblock %}

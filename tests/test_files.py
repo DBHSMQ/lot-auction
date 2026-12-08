@@ -140,10 +140,19 @@ def test_files_access_upload_download_quota(client, monkeypatch):
         "view-toggle",
         "files-upload-folder",
         "sort-select",
+        "sidebar",
+        "folder-tree",
+        "tree-item",
+        "create-menu",
+        "upload-panel",
+        "drop-overlay",
+        "context-menu",
+        "empty-state",
     ):
         assert f'data-testid="{testid}"' in page.text
     assert 'data-quota="3670016000"' in page.text
-    assert "3500 МБ" in page.text
+    assert "3,4 ГБ" in page.text
+    assert "Занято 0 Б из 3,4 ГБ" in page.text
     assert 'href="/admin/files"' in page.text
 
     headers = auth_headers(client)
