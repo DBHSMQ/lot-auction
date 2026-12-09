@@ -108,3 +108,58 @@ def test_mobile_toolbar_controls_do_not_overlap(live_server):
         assert not _intersects(desktop["search"], desktop["sort"]), desktop
         assert abs(desktop["search"]["y"] - desktop["sort"]["y"]) < 8, desktop
         browser.close()
+
+
+def test_folder_navigation_keeps_the_page_and_history(live_server):
+    if not CHROME:
+        pytest.skip("нет Chrome для проверки раскладки")
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=CHROME, args=["--no-sandbox", "--disable-dev-shm-usage"])
+        page = browser.new_page()
+        page.goto(live_server + "/api/health")
+        token = next(cookie["value"] for cookie in page.context.cookies() if cookie["name"] == "lot_csrf")
+        page.request.post(live_server + "/api/testing/reset")
+        login = page.request.post(
+            live_server + "/api/auth/login",
+            headers={"X-CSRF-Token": token, "Content-Type": "application/json"},
+            data=json.dumps({"email": "admin@test.local", "password": admin_password()}),
+        )
+        assert login.ok, login.text()
+        token = next(cookie["value"] for cookie in page.context.cookies() if cookie["name"] == "lot_csrf")
+        created = page.request.post(
+            live_server + "/api/admin/folders",
+            headers={"X-CSRF-Token": token, "Content-Type": "application/json"},
+            data=json.dumps({"name": "Чертежи"}),
+        )
+        assert created.ok, created.text()
+        page.goto(live_server + "/admin/files")
+        page.evaluate(
+            """() => {
+              window.__keep = 1;
+              const panel = document.querySelector("[data-testid='upload-panel']");
+              panel.hidden = false;
+              const row = document.createElement("div");
+              row.id = "keep-upload";
+              row.textContent = "big.bin";
+              document.querySelector("[data-testid='files-upload-progress']").append(row);
+              window.__panel = panel;
+            }"""
+        )
+        page.locator("[data-testid='folder-tree'] a[href*='/admin/files/f/']").click()
+        page.wait_for_url("**/admin/files/f/**")
+        assert page.evaluate(
+            """() => window.__keep === 1
+              && document.getElementById("keep-upload") !== null
+              && document.querySelector("[data-testid='upload-panel']") === window.__panel"""
+        )
+        assert "Чертежи" in page.locator("[data-testid='drop-zone']").inner_text()
+        assert "Один файл до 1 ГБ" in page.locator("[data-testid='drop-zone']").inner_text()
+        page.go_back()
+        page.wait_for_function("() => location.pathname === '/admin/files'")
+        assert page.evaluate("() => window.__keep === 1 && document.getElementById('keep-upload') !== null")
+        assert "Мои файлы" in page.locator("[data-testid='drop-zone']").inner_text()
+        page.go_forward()
+        page.wait_for_url("**/admin/files/f/**")
+        assert page.evaluate("() => window.__keep === 1")
+        assert "Чертежи" in page.locator("[data-testid='drop-zone']").inner_text()
+        browser.close()

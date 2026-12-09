@@ -5,7 +5,8 @@ from app.database import get_db
 from app.deps import load_user
 from app.errors import BusinessError
 from app.routers.pages import guest_redirect, render
-from app.services.admin_files import browser_state, coerce_folder_id, quota_bytes, store_uploads
+from app.formatting import format_bytes_ru
+from app.services.admin_files import browser_state, coerce_folder_id, max_file_bytes, quota_bytes, store_uploads
 from app.texts import FORBIDDEN, FOLDER_NOT_FOUND
 from app.web import enforce_csrf, read_body, redirect
 
@@ -19,23 +20,6 @@ def _admin_page(request: Request, user):
     if user.role != "admin":
         return render(request, "error.html", 403, page_id="error", user=user, code=403, message=FORBIDDEN)
     return None
-
-
-def _drive_bytes(size: int) -> str:
-    value = max(0, int(size))
-    if value < 1024:
-        return f"{value} Б"
-    chosen_step, chosen_unit = 1024, "КБ"
-    for step, unit in ((1024, "КБ"), (1024**2, "МБ"), (1024**3, "ГБ")):
-        if value < step * 1024 or unit == "ГБ":
-            chosen_step, chosen_unit = step, unit
-            break
-    amount = value / chosen_step
-    if abs(amount - round(amount)) < 0.05:
-        text = str(int(round(amount)))
-    else:
-        text = f"{amount:.1f}".replace(".", ",")
-    return f"{text} {chosen_unit}"
 
 
 def _show(request: Request, db: Session, user, folder_id: int | None, status: int = 200, form_error: str = ""):
@@ -54,8 +38,9 @@ def _show(request: Request, db: Session, user, folder_id: int | None, status: in
         user=user,
         form_error=form_error,
         quota_percent=percent,
-        total_label=_drive_bytes(total),
-        quota_label=_drive_bytes(limit),
+        total_label=format_bytes_ru(total),
+        quota_label=format_bytes_ru(limit),
+        max_upload_label=format_bytes_ru(max_file_bytes()),
         **state,
     )
 

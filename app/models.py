@@ -312,9 +312,10 @@ class AdminFolder(Base):
 
 
 class AdminFile(Base):
-    """Файл администратора. Байты в базе: диск Fly стирается на каждом деплое.
+    """Файл администратора. Байты лежат кусками в admin_file_chunks, не одним bytea.
 
-    folder_id пустой — файл лежит в корне.
+    folder_id пустой — файл в корне. ready=False — загрузка ещё не закончена,
+    такой файл не показывается, но его size уже занимает квоту.
     """
 
     __tablename__ = "admin_files"
@@ -327,4 +328,16 @@ class AdminFile(Base):
     uploaded_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_utcnow_type, index=True)
     uploaded_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
     folder_id: Mapped[int | None] = mapped_column(ForeignKey("admin_folders.id", ondelete="CASCADE"), index=True)
-    data: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    ready: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("1"))
+    received: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    next_seq: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+class AdminFileChunk(Base):
+    """Кусок файла около 4 МиБ. Удаляется вместе с файлом."""
+
+    __tablename__ = "admin_file_chunks"
+
+    file_id: Mapped[int] = mapped_column(ForeignKey("admin_files.id", ondelete="CASCADE"), primary_key=True)
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary)

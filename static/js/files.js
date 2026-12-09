@@ -1,7 +1,4 @@
 const page = document.querySelector("[data-testid='files-page']");
-const currentFolder = page?.dataset.folderId || "";
-const currentName = page?.dataset.folderName || "Мои файлы";
-const list = document.querySelector("[data-testid='files-list']");
 const input = document.querySelector("[data-testid='files-input']");
 const folderInput = document.querySelector("[data-testid='files-upload-folder']");
 const dropzone = document.querySelector("[data-testid='files-dropzone']");
@@ -19,6 +16,20 @@ let renameTarget = null;
 let deleteSelection = { files: [], folders: [] };
 let lastCheck = null;
 let dragDepth = 0;
+let activeUploads = 0;
+let navToken = 0;
+
+function folderNow() {
+  return page?.dataset.folderId || "";
+}
+
+function folderNameNow() {
+  return page?.dataset.folderName || "Мои файлы";
+}
+
+function fileList() {
+  return document.querySelector("[data-testid='files-list']");
+}
 
 function filesCsrf() {
   return typeof csrfToken === "function" ? csrfToken() : "";
@@ -155,7 +166,7 @@ async function performDelete() {
     const payload = await apiJson(`/api/admin/folders/${id}`, "DELETE", {});
     if (!payload) return;
   }
-  window.location.reload();
+  refreshView();
 }
 
 function openMove(selection) {
@@ -203,63 +214,114 @@ function addUploadRow(name) {
   return row;
 }
 
-function markUpload(row, ratio, state) {
+function markUpload(row, ratio, state, message) {
   const bar = row.querySelector(".quota-bar");
   if (bar) bar.style.width = `${Math.round(Math.max(0, Math.min(1, ratio)) * 100)}%`;
   row.classList.toggle("is-done", state === "done");
   row.classList.toggle("is-error", state === "error");
-  if (state === "error") row.querySelector("span").textContent += " — ошибка";
-  if (state === "done") row.querySelector("span").textContent += " — готово";
+  const span = row.querySelector("span");
+  if (!span) return;
+  if (!span.dataset.base) span.dataset.base = span.textContent;
+  if (state === "error") span.textContent = `${span.dataset.base} — ${message || "ошибка"}`;
+  if (state === "done") span.textContent = `${span.dataset.base} — готово`;
 }
 
-function uploadOne(entry) {
-  const row = addUploadRow(entry.path || entry.file.name);
+function xhrSend(method, url, body, onProgress, contentType) {
   return new Promise((resolve) => {
-    const body = new FormData();
-    body.append("csrf_token", filesCsrf());
-    if (currentFolder) body.append("folder_id", currentFolder);
-    body.append("files", entry.file, entry.file.name);
-    body.append("paths", entry.path || entry.file.name);
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/admin/files");
+    xhr.open(method, url);
     xhr.setRequestHeader("X-CSRF-Token", filesCsrf());
     xhr.setRequestHeader("Accept", "application/json");
-    xhr.upload.addEventListener("progress", (event) => {
-      if (event.lengthComputable) markUpload(row, event.loaded / event.total);
-    });
-    xhr.addEventListener("load", () => {
+    if (contentType) xhr.setRequestHeader("Content-Type", contentType);
+    if (onProgress) {
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) onProgress(event.loaded, event.total);
+      };
+    }
+    xhr.onload = () => {
       let payload = {};
       try {
         payload = JSON.parse(xhr.responseText || "{}");
       } catch (_error) {
         payload = {};
       }
-      if (xhr.status < 200 || xhr.status >= 300) {
-        markUpload(row, 1, "error");
-        showToast(payload.detail || "Не удалось загрузить", "error");
-        resolve(false);
-        return;
-      }
-      markUpload(row, 1, "done");
-      if (payload.total_bytes != null) paintQuota(payload.total_bytes, payload.quota_bytes);
-      resolve(true);
-    });
-    xhr.addEventListener("error", () => {
-      markUpload(row, 1, "error");
-      resolve(false);
-    });
+      resolve({ status: xhr.status, payload });
+    };
+    xhr.onerror = () => resolve({ status: 0, payload: {} });
     xhr.send(body);
   });
 }
 
+async function uploadOne(entry, folderId) {
+  activeUploads += 1;
+  const row = addUploadRow(entry.path || entry.file.name);
+  const file = entry.file;
+  let uploadId = null;
+  try {
+    const init = await xhrSend(
+      "POST",
+      "/api/admin/files/uploads",
+      JSON.stringify({
+        name: file.name,
+        path: entry.path || file.name,
+        folder_id: folderId ? Number(folderId) : null,
+        size: file.size,
+        content_type: file.type || "application/octet-stream",
+      }),
+      null,
+      "application/json",
+    );
+    if (init.status < 200 || init.status >= 300) {
+      markUpload(row, 1, "error", init.payload.detail || "Не удалось загрузить");
+      showToast(init.payload.detail || "Не удалось загрузить", "error");
+      return false;
+    }
+    uploadId = init.payload.upload.id;
+    const chunkBytes = init.payload.upload.chunk_bytes || 4 * 1024 * 1024;
+    let seq = 0;
+    for (let offset = 0; offset < file.size; offset += chunkBytes) {
+      const slice = file.slice(offset, Math.min(file.size, offset + chunkBytes));
+      const sent = await xhrSend(
+        "PUT",
+        `/api/admin/files/uploads/${uploadId}/chunks?seq=${seq}`,
+        slice,
+        (loaded) => markUpload(row, (offset + loaded) / file.size),
+        "application/octet-stream",
+      );
+      if (sent.status < 200 || sent.status >= 300) {
+        markUpload(row, 1, "error", sent.payload.detail || "Не удалось загрузить");
+        showToast(sent.payload.detail || "Не удалось загрузить", "error");
+        await xhrSend("DELETE", `/api/admin/files/${uploadId}`, null);
+        uploadId = null;
+        return false;
+      }
+      seq += 1;
+    }
+    const done = await xhrSend("POST", `/api/admin/files/uploads/${uploadId}/complete`, "{}");
+    if (done.status < 200 || done.status >= 300) {
+      markUpload(row, 1, "error", done.payload.detail || "Не удалось загрузить");
+      showToast(done.payload.detail || "Не удалось загрузить", "error");
+      await xhrSend("DELETE", `/api/admin/files/${uploadId}`, null);
+      return false;
+    }
+    uploadId = null;
+    markUpload(row, 1, "done");
+    if (done.payload.total_bytes != null) paintQuota(done.payload.total_bytes, done.payload.quota_bytes);
+    return true;
+  } finally {
+    activeUploads -= 1;
+  }
+}
+
 async function uploadEntries(entries) {
+  const folderId = folderNow();
   const ready = (entries || []).filter((entry) => entry && entry.file);
   if (!ready.length) return;
   let ok = false;
   for (const entry of ready) {
-    if (await uploadOne(entry)) ok = true;
+    if (await uploadOne(entry, folderId)) ok = true;
   }
-  if (ok) window.setTimeout(() => window.location.reload(), 400);
+  if (ok) await refreshAfterUpload(folderId);
 }
 
 function readAll(reader) {
@@ -339,9 +401,9 @@ document.querySelector("[data-testid='folder-create-form']")?.addEventListener("
   const name = document.querySelector("[data-testid='folder-name-input']")?.value || "";
   const payload = await apiJson("/api/admin/folders", "POST", {
     name,
-    parent_id: currentFolder ? Number(currentFolder) : null,
+    parent_id: folderNow() ? Number(folderNow()) : null,
   });
-  if (payload) window.location.reload();
+  if (payload) refreshView();
 });
 
 input?.addEventListener("change", () => {
@@ -354,11 +416,6 @@ folderInput?.addEventListener("change", () => {
   folderInput.value = "";
 });
 
-document.querySelector("[data-testid='sort-select']")?.addEventListener("change", (event) => {
-  const url = new URL(window.location.href);
-  url.searchParams.set("sort", event.currentTarget.value);
-  window.location.href = url.toString();
-});
 
 const viewKey = "lot-files-view";
 const viewButton = document.querySelector("[data-testid='view-toggle']");
@@ -366,7 +423,8 @@ const gridIcon = `<svg viewBox="0 0 24 24" width="18" height="18"><rect x="4" y=
 const listIcon = `<svg viewBox="0 0 24 24" width="18" height="18"><path d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
 
 function applyView(mode) {
-  if (list) list.dataset.view = mode;
+  const node = fileList();
+  if (node) node.dataset.view = mode;
   if (viewButton) {
     viewButton.innerHTML = mode === "grid" ? listIcon : gridIcon;
     viewButton.setAttribute("aria-pressed", mode === "grid" ? "true" : "false");
@@ -376,97 +434,13 @@ function applyView(mode) {
 
 applyView(window.localStorage.getItem(viewKey) === "grid" ? "grid" : "list");
 viewButton?.addEventListener("click", () => {
-  const next = list?.dataset.view === "grid" ? "list" : "grid";
+  const next = fileList()?.dataset.view === "grid" ? "list" : "grid";
   window.localStorage.setItem(viewKey, next);
   applyView(next);
 });
 
-document.querySelector("[data-testid='select-all']")?.addEventListener("change", (event) => {
-  document.querySelectorAll("[data-testid='item-checkbox']").forEach((box) => {
-    box.checked = event.currentTarget.checked;
-  });
-  updateBulk();
-});
-
 document.querySelector("[data-clear-selection]")?.addEventListener("click", clearSelection);
 
-document.querySelectorAll("[data-testid='item-checkbox']").forEach((box) => {
-  box.addEventListener("click", (event) => {
-    event.stopPropagation();
-    const boxes = Array.from(document.querySelectorAll("[data-testid='item-checkbox']"));
-    const index = boxes.indexOf(box);
-    if (event.shiftKey && lastCheck != null) {
-      const [start, end] = [lastCheck, index].sort((left, right) => left - right);
-      for (let cursor = start; cursor <= end; cursor += 1) boxes[cursor].checked = box.checked;
-    }
-    lastCheck = index;
-    updateBulk();
-  });
-});
-
-document.querySelectorAll(".file-row").forEach((row) => {
-  row.addEventListener("click", (event) => {
-    if (event.target.closest("a, button, input")) return;
-    const boxes = Array.from(document.querySelectorAll("[data-testid='item-checkbox']"));
-    const box = row.querySelector("[data-testid='item-checkbox']");
-    const index = boxes.indexOf(box);
-    if (event.shiftKey && lastCheck != null) {
-      const [start, end] = [lastCheck, index].sort((left, right) => left - right);
-      for (let cursor = start; cursor <= end; cursor += 1) boxes[cursor].checked = true;
-    } else if (!event.metaKey && !event.ctrlKey) {
-      boxes.forEach((item) => {
-        item.checked = item === box;
-      });
-    } else if (box) box.checked = !box.checked;
-    lastCheck = index;
-    updateBulk();
-  });
-  row.addEventListener("dblclick", () => {
-    if (row.dataset.href) window.location.href = row.dataset.href;
-  });
-  row.addEventListener("contextmenu", (event) => {
-    event.preventDefault();
-    closeMenus();
-    showContext(event.clientX, event.clientY, row);
-  });
-  row.querySelector("[data-testid='item-menu']")?.addEventListener("click", (event) => {
-    event.stopPropagation();
-    const rect = event.currentTarget.getBoundingClientRect();
-    closeMenus();
-    showContext(rect.left, rect.bottom + 4, row);
-  });
-  row.addEventListener("dragstart", (event) => {
-    const payload = row.dataset.kind === "folder"
-      ? { files: [], folders: [Number(row.dataset.folderId)] }
-      : { files: [Number(row.dataset.fileId)], folders: [] };
-    event.dataTransfer?.setData("application/x-lot-items", JSON.stringify(payload));
-    event.dataTransfer?.setData("text/plain", row.dataset.name || "");
-  });
-});
-
-document.querySelectorAll("[data-drop-target]").forEach((target) => {
-  target.addEventListener("dragover", (event) => {
-    if (!event.dataTransfer?.types?.includes("application/x-lot-items")) return;
-    event.preventDefault();
-    target.classList.add("is-drop");
-  });
-  target.addEventListener("dragleave", () => target.classList.remove("is-drop"));
-  target.addEventListener("drop", async (event) => {
-    const raw = event.dataTransfer?.getData("application/x-lot-items");
-    if (!raw) return;
-    event.preventDefault();
-    event.stopPropagation();
-    target.classList.remove("is-drop");
-    const selection = JSON.parse(raw);
-    const folderId = target.dataset.folderId ? Number(target.dataset.folderId) : null;
-    const payload = await apiJson("/api/admin/items/move", "POST", {
-      file_ids: selection.files || [],
-      folder_ids: selection.folders || [],
-      folder_id: folderId,
-    });
-    if (payload) window.location.reload();
-  });
-});
 
 dropzone?.addEventListener("dragenter", (event) => {
   if (!event.dataTransfer?.types?.includes("Files")) return;
@@ -504,28 +478,35 @@ dropzone?.addEventListener("drop", (event) => {
   ingestDrop(event.dataTransfer);
 });
 
-const dropZone = document.querySelector("[data-testid='drop-zone']");
-dropZone?.addEventListener("click", () => input?.click());
-dropZone?.addEventListener("keydown", (event) => {
+dropzone?.addEventListener("click", (event) => {
+  if (!event.target.closest("[data-testid='drop-zone']")) return;
+  input?.click();
+});
+dropzone?.addEventListener("keydown", (event) => {
+  if (!event.target.closest("[data-testid='drop-zone']")) return;
   if (event.key !== "Enter" && event.key !== " ") return;
   event.preventDefault();
   input?.click();
 });
-dropZone?.addEventListener("dragover", (event) => {
-  if (!event.dataTransfer?.types?.includes("Files")) return;
+dropzone?.addEventListener("dragover", (event) => {
+  const zone = event.target.closest("[data-testid='drop-zone']");
+  if (!zone || !event.dataTransfer?.types?.includes("Files")) return;
   event.preventDefault();
   event.stopPropagation();
-  dropZone.classList.add("is-over");
+  zone.classList.add("is-over");
 });
-dropZone?.addEventListener("dragleave", (event) => {
-  if (event.currentTarget.contains(event.relatedTarget)) return;
-  dropZone.classList.remove("is-over");
+dropzone?.addEventListener("dragleave", (event) => {
+  const zone = event.target.closest("[data-testid='drop-zone']");
+  if (!zone || zone.contains(event.relatedTarget)) return;
+  zone.classList.remove("is-over");
 });
-dropZone?.addEventListener("drop", (event) => {
+dropzone?.addEventListener("drop", (event) => {
+  const zone = event.target.closest("[data-testid='drop-zone']");
+  if (!zone) return;
   event.preventDefault();
   event.stopPropagation();
   dragDepth = 0;
-  dropZone.classList.remove("is-over");
+  zone.classList.remove("is-over");
   if (overlay) overlay.hidden = true;
   if (!event.dataTransfer?.types?.includes("Files")) return;
   ingestDrop(event.dataTransfer);
@@ -539,10 +520,10 @@ contextMenu?.addEventListener("click", (event) => {
   contextMenu.hidden = true;
   if (action.dataset.menu === "open" || action.dataset.menu === "download" || action.dataset.menu === "zip") {
     if (action.dataset.menu === "zip" && contextMenu.dataset.folderId) {
-      window.location.href = `/api/admin/folders/${contextMenu.dataset.folderId}/download`;
+      openHref(`/api/admin/folders/${contextMenu.dataset.folderId}/download`);
       return;
     }
-    if (href) window.location.href = href;
+    if (href) openHref(href);
     return;
   }
   const row = activeContextRow();
@@ -565,7 +546,7 @@ document.querySelector("[data-rename-form]")?.addEventListener("submit", async (
     ? `/api/admin/folders/${renameTarget.dataset.folderId}`
     : `/api/admin/files/${renameTarget.dataset.fileId}`;
   const payload = await apiJson(url, "PATCH", { name });
-  if (payload) window.location.reload();
+  if (payload) refreshView();
 });
 
 moveDialog?.addEventListener("submit", async (event) => {
@@ -580,14 +561,14 @@ moveDialog?.addEventListener("submit", async (event) => {
     folder_ids: moveSelection.folders,
     folder_id: target.dataset.folderId ? Number(target.dataset.folderId) : null,
   });
-  if (payload) window.location.reload();
+  if (payload) refreshView();
 });
 
-document.querySelectorAll("[data-testid='move-target']").forEach((button) => {
-  button.addEventListener("click", () => {
-    document.querySelectorAll("[data-testid='move-target']").forEach((other) => other.classList.remove("is-selected"));
-    button.classList.add("is-selected");
-  });
+moveDialog?.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-testid='move-target']");
+  if (!button) return;
+  moveDialog.querySelectorAll("[data-testid='move-target']").forEach((other) => other.classList.remove("is-selected"));
+  button.classList.add("is-selected");
 });
 
 document.querySelector("[data-testid='bulk-move']")?.addEventListener("click", () => openMove(selectedItems()));
@@ -637,35 +618,6 @@ document.querySelector("[data-sidebar-toggle]")?.addEventListener("click", () =>
   document.querySelector("[data-testid='sidebar']")?.classList.toggle("is-open");
 });
 
-document.querySelectorAll("[data-tree-toggle]").forEach((button) => {
-  button.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const item = button.closest("[data-testid='tree-item']");
-    const depth = Number(item?.dataset.depth || 0);
-    const collapsed = item.classList.toggle("is-collapsed");
-    button.textContent = collapsed ? "▸" : "▾";
-    let sibling = item.nextElementSibling;
-    while (sibling && sibling.matches("[data-testid='tree-item']") && Number(sibling.dataset.depth) > depth) {
-      const childDepth = Number(sibling.dataset.depth);
-      if (collapsed) sibling.hidden = true;
-      else if (childDepth === depth + 1) sibling.hidden = false;
-      else {
-        let parent = sibling.previousElementSibling;
-        let visible = true;
-        while (parent && Number(parent.dataset.depth) >= depth) {
-          if (Number(parent.dataset.depth) === childDepth - 1) {
-            visible = !parent.classList.contains("is-collapsed") && !parent.hidden;
-            break;
-          }
-          parent = parent.previousElementSibling;
-        }
-        sibling.hidden = !visible;
-      }
-      sibling = sibling.nextElementSibling;
-    }
-  });
-});
 
 document.addEventListener("click", (event) => {
   if (!event.target.closest("[data-testid='create-menu']") && !event.target.closest(".drive-fab")) closeMenus();
@@ -698,8 +650,295 @@ document.addEventListener("keydown", (event) => {
   }
   if (event.key === "Enter") {
     const selected = document.querySelectorAll(".file-row.is-selected");
-    if (selected.length === 1 && selected[0].dataset.href) window.location.href = selected[0].dataset.href;
+    if (selected.length === 1 && selected[0].dataset.href) openHref(selected[0].dataset.href);
   }
 });
 
-overlay?.querySelector("p") && (overlay.querySelector("p").textContent = `Отпустите, чтобы загрузить в «${currentName}»`);
+overlay?.querySelector("p") && (overlay.querySelector("p").textContent = `Отпустите, чтобы загрузить в «${folderNameNow()}»`);
+
+const SWAP_KEYS = ["tree", "crumbs", "list", "empty", "searching", "dropzone", "quota", "movetree"];
+
+function swapRegion(doc, key) {
+  const fresh = doc.querySelector(`[data-swap="${key}"]`);
+  const current = document.querySelector(`[data-swap="${key}"]`);
+  if (fresh && current) {
+    current.replaceWith(document.adoptNode(fresh));
+    return;
+  }
+  if (fresh && !current) {
+    const anchor = document.querySelector("[data-swap='list']") || document.querySelector("[data-swap='dropzone']");
+    if (anchor) anchor.parentNode.insertBefore(document.adoptNode(fresh), anchor);
+    return;
+  }
+  if (!fresh && current && (key === "empty" || key === "searching")) current.remove();
+}
+
+function openHref(href) {
+  if (!href) return;
+  let url;
+  try {
+    url = new URL(href, window.location.origin);
+  } catch (_error) {
+    return;
+  }
+  if (url.origin === window.location.origin && url.pathname.startsWith("/admin/files")) {
+    navigateTo(url.pathname + url.search);
+    return;
+  }
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = "";
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
+
+async function navigateTo(url, push = true) {
+  const token = ++navToken;
+  closeMenus();
+  if (contextMenu) contextMenu.hidden = true;
+  if (overlay) overlay.hidden = true;
+  dragDepth = 0;
+  let response;
+  try {
+    response = await fetch(url, { headers: { Accept: "text/html" }, credentials: "same-origin" });
+  } catch (_error) {
+    window.location.assign(url);
+    return;
+  }
+  if (token !== navToken) return;
+  if (!response.ok) {
+    window.location.assign(url);
+    return;
+  }
+  const html = await response.text();
+  if (token !== navToken) return;
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const next = doc.querySelector("[data-testid='files-page']");
+  if (!next) {
+    window.location.assign(url);
+    return;
+  }
+  SWAP_KEYS.forEach((key) => swapRegion(doc, key));
+  page.dataset.folderId = next.dataset.folderId || "";
+  page.dataset.folderName = next.dataset.folderName || "Мои файлы";
+  page.dataset.sort = next.dataset.sort || "name";
+  document.title = doc.title;
+  const form = document.querySelector(".drive-controls form");
+  const freshForm = doc.querySelector(".drive-controls form");
+  if (form && freshForm) {
+    form.setAttribute("action", freshForm.getAttribute("action") || "/admin/files");
+    const sort = form.querySelector("[data-testid='sort-select']");
+    const freshSort = freshForm.querySelector("[data-testid='sort-select']");
+    if (sort && freshSort) sort.value = freshSort.value;
+    const query = form.querySelector("[name='q']");
+    const freshQuery = freshForm.querySelector("[name='q']");
+    if (query && freshQuery) query.value = freshQuery.value;
+  }
+  const hidden = document.querySelector("form.visually-hidden input[name='folder_id']");
+  if (hidden) hidden.value = page.dataset.folderId;
+  const note = overlay?.querySelector("p");
+  if (note) note.textContent = `Отпустите, чтобы загрузить в «${folderNameNow()}»`;
+  const finalUrl = new URL(response.url, window.location.origin);
+  if (push) history.pushState({ files: true }, "", finalUrl.pathname + finalUrl.search);
+  lastCheck = null;
+  clearSelection();
+  applyView(window.localStorage.getItem(viewKey) === "grid" ? "grid" : "list");
+}
+
+function refreshView() {
+  return navigateTo(`${window.location.pathname}${window.location.search}`, false);
+}
+
+async function refreshShell() {
+  const response = await fetch(`${window.location.pathname}${window.location.search}`, {
+    headers: { Accept: "text/html" },
+    credentials: "same-origin",
+  });
+  if (!response.ok) return;
+  const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+  if (!doc.querySelector("[data-testid='files-page']")) return;
+  ["tree", "quota", "movetree"].forEach((key) => swapRegion(doc, key));
+}
+
+function refreshAfterUpload(folderId) {
+  if (folderNow() === (folderId || "")) return refreshView();
+  return refreshShell();
+}
+
+function toggleTree(button) {
+  const item = button.closest("[data-testid='tree-item']");
+  if (!item) return;
+  const depth = Number(item.dataset.depth || 0);
+  const collapsed = item.classList.toggle("is-collapsed");
+  button.textContent = collapsed ? "▸" : "▾";
+  let sibling = item.nextElementSibling;
+  while (sibling && sibling.matches("[data-testid='tree-item']") && Number(sibling.dataset.depth) > depth) {
+    const childDepth = Number(sibling.dataset.depth);
+    if (collapsed) sibling.hidden = true;
+    else if (childDepth === depth + 1) sibling.hidden = false;
+    else {
+      let parent = sibling.previousElementSibling;
+      let visible = true;
+      while (parent && Number(parent.dataset.depth) >= depth) {
+        if (Number(parent.dataset.depth) === childDepth - 1) {
+          visible = !parent.classList.contains("is-collapsed") && !parent.hidden;
+          break;
+        }
+        parent = parent.previousElementSibling;
+      }
+      sibling.hidden = !visible;
+    }
+    sibling = sibling.nextElementSibling;
+  }
+}
+
+page?.addEventListener("click", (event) => {
+  const toggle = event.target.closest("[data-tree-toggle]");
+  if (toggle && page.contains(toggle)) {
+    event.preventDefault();
+    event.stopPropagation();
+    toggleTree(toggle);
+    return;
+  }
+  const box = event.target.closest("[data-testid='item-checkbox']");
+  if (box && page.contains(box)) {
+    event.stopPropagation();
+    const boxes = Array.from(document.querySelectorAll("[data-testid='item-checkbox']"));
+    const index = boxes.indexOf(box);
+    if (event.shiftKey && lastCheck != null) {
+      const [start, end] = [lastCheck, index].sort((left, right) => left - right);
+      for (let cursor = start; cursor <= end; cursor += 1) boxes[cursor].checked = box.checked;
+    }
+    lastCheck = index;
+    updateBulk();
+    return;
+  }
+  const menu = event.target.closest("[data-testid='item-menu']");
+  if (menu && page.contains(menu)) {
+    event.stopPropagation();
+    const row = menu.closest(".file-row");
+    const rect = menu.getBoundingClientRect();
+    closeMenus();
+    showContext(rect.left, rect.bottom + 4, row);
+    return;
+  }
+  const row = event.target.closest(".file-row");
+  if (!row || !page.contains(row) || event.target.closest("a, button, input")) return;
+  const boxes = Array.from(document.querySelectorAll("[data-testid='item-checkbox']"));
+  const picked = row.querySelector("[data-testid='item-checkbox']");
+  const index = boxes.indexOf(picked);
+  if (event.shiftKey && lastCheck != null) {
+    const [start, end] = [lastCheck, index].sort((left, right) => left - right);
+    for (let cursor = start; cursor <= end; cursor += 1) boxes[cursor].checked = true;
+  } else if (!event.metaKey && !event.ctrlKey) {
+    boxes.forEach((item) => {
+      item.checked = item === picked;
+    });
+  } else if (picked) picked.checked = !picked.checked;
+  lastCheck = index;
+  updateBulk();
+});
+
+page?.addEventListener("dblclick", (event) => {
+  const row = event.target.closest(".file-row");
+  if (!row || !page.contains(row)) return;
+  openHref(row.dataset.href);
+});
+
+page?.addEventListener("contextmenu", (event) => {
+  const row = event.target.closest(".file-row");
+  if (!row || !page.contains(row)) return;
+  event.preventDefault();
+  closeMenus();
+  showContext(event.clientX, event.clientY, row);
+});
+
+page?.addEventListener("dragstart", (event) => {
+  const row = event.target.closest(".file-row");
+  if (!row || !page.contains(row)) return;
+  const payload = row.dataset.kind === "folder"
+    ? { files: [], folders: [Number(row.dataset.folderId)] }
+    : { files: [Number(row.dataset.fileId)], folders: [] };
+  event.dataTransfer?.setData("application/x-lot-items", JSON.stringify(payload));
+  event.dataTransfer?.setData("text/plain", row.dataset.name || "");
+});
+
+page?.addEventListener("dragover", (event) => {
+  const target = event.target.closest("[data-drop-target]");
+  if (!target || !page.contains(target) || !event.dataTransfer?.types?.includes("application/x-lot-items")) return;
+  event.preventDefault();
+  target.classList.add("is-drop");
+});
+
+page?.addEventListener("dragleave", (event) => {
+  const target = event.target.closest("[data-drop-target]");
+  if (!target) return;
+  target.classList.remove("is-drop");
+});
+
+page?.addEventListener("drop", async (event) => {
+  const target = event.target.closest("[data-drop-target]");
+  if (!target || !page.contains(target)) return;
+  const raw = event.dataTransfer?.getData("application/x-lot-items");
+  if (!raw) return;
+  event.preventDefault();
+  event.stopPropagation();
+  target.classList.remove("is-drop");
+  const selection = JSON.parse(raw);
+  const folderId = target.dataset.folderId ? Number(target.dataset.folderId) : null;
+  const payload = await apiJson("/api/admin/items/move", "POST", {
+    file_ids: selection.files || [],
+    folder_ids: selection.folders || [],
+    folder_id: folderId,
+  });
+  if (payload) refreshView();
+});
+
+page?.addEventListener("change", (event) => {
+  if (!event.target.matches("[data-testid='select-all']")) return;
+  document.querySelectorAll("[data-testid='item-checkbox']").forEach((box) => {
+    box.checked = event.target.checked;
+  });
+  updateBulk();
+});
+
+document.querySelector("[data-testid='sort-select']")?.addEventListener("change", (event) => {
+  const url = new URL(window.location.href);
+  if (event.target.value && event.target.value !== "name") url.searchParams.set("sort", event.target.value);
+  else url.searchParams.delete("sort");
+  navigateTo(url.pathname + url.search);
+});
+
+document.querySelector(".drive-controls form")?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const url = new URL(form.getAttribute("action") || "/admin/files", window.location.origin);
+  const query = form.querySelector("[name='q']")?.value || "";
+  const sort = form.querySelector("[name='sort']")?.value || "name";
+  if (query) url.searchParams.set("q", query);
+  if (sort && sort !== "name") url.searchParams.set("sort", sort);
+  navigateTo(url.pathname + url.search);
+});
+
+document.addEventListener("click", (event) => {
+  if (event.defaultPrevented || event.button !== 0) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link = event.target.closest("a[href]");
+  if (!link || link.dataset.testid === "file-download") return;
+  const url = new URL(link.href, window.location.origin);
+  if (url.origin !== window.location.origin || !url.pathname.startsWith("/admin/files")) return;
+  event.preventDefault();
+  navigateTo(url.pathname + url.search);
+}, true);
+
+window.addEventListener("popstate", () => {
+  if (!window.location.pathname.startsWith("/admin/files")) return;
+  navigateTo(window.location.pathname + window.location.search, false);
+});
+
+window.addEventListener("beforeunload", (event) => {
+  if (activeUploads <= 0) return;
+  event.preventDefault();
+  event.returnValue = "";
+});

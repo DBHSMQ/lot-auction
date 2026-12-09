@@ -1,24 +1,29 @@
+import os
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
-from app.database import get_db
+from app.database import get_db, get_sessionmaker
 from app.deps import require_admin
-from app.errors import BusinessError
+from app.errors import BusinessError, validation_error
 from app.services.admin_files import (
     MISSING,
+    append_chunk,
+    begin_upload,
     browser_state,
     coerce_folder_id,
+    complete_upload,
     content_disposition,
     create_folder,
     delete_file,
     delete_folder,
-    file_bytes,
     file_kind,
     file_public,
     files_payload,
     folder_public,
     get_file,
+    iter_file_chunks,
     list_files,
     move_items,
     quota_bytes,
@@ -36,19 +41,54 @@ from app.web import enforce_csrf, read_body
 router = APIRouter()
 
 
-def _stream(blob: bytes, filename: str, media_type: str, *, inline: bool = False) -> StreamingResponse:
-    def chunks():
-        view = memoryview(blob)
-        step = 64 * 1024
-        for start in range(0, len(view), step):
-            yield bytes(view[start : start + step])
+def _chunk_bytes() -> int:
+    from app.services import admin_files
+
+    return admin_files.CHUNK_BYTES
+
+
+def _stream_file(file_id: int, size: int, filename: str, media_type: str, *, inline: bool = False) -> StreamingResponse:
+    def generate():
+        session = get_sessionmaker()()
+        try:
+            yield from iter_file_chunks(session, file_id)
+        finally:
+            session.close()
 
     return StreamingResponse(
-        chunks(),
+        generate(),
         media_type=media_type,
         headers={
             "Content-Disposition": content_disposition(filename, inline=inline),
-            "Content-Length": str(len(blob)),
+            "Content-Length": str(size),
+        },
+    )
+
+
+def _stream_path(path: str, filename: str, media_type: str) -> StreamingResponse:
+    size = os.path.getsize(path)
+    step = _chunk_bytes()
+
+    def generate():
+        try:
+            with open(path, "rb") as handle:
+                while True:
+                    block = handle.read(step)
+                    if not block:
+                        break
+                    yield block
+        finally:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+
+    return StreamingResponse(
+        generate(),
+        media_type=media_type,
+        headers={
+            "Content-Disposition": content_disposition(filename),
+            "Content-Length": str(size),
         },
     )
 
@@ -92,12 +132,64 @@ async def api_files_upload(request: Request, db: Session = Depends(get_db)):
     return {"items": [file_public(row) for row in rows], "total_bytes": total, "quota_bytes": quota_bytes()}
 
 
+@router.post("/admin/files/uploads", tags=["admin"], summary="Начать загрузку файла кусками")
+async def api_upload_begin(request: Request, db: Session = Depends(get_db)):
+    user = require_admin(request, db)
+    data, _upload = await read_body(request)
+    enforce_csrf(request, data.get("csrf_token"))
+    folder_id = coerce_folder_id(data.get("folder_id")) if "folder_id" in data else None
+    row = begin_upload(
+        db,
+        user,
+        name=data.get("name"),
+        path=data.get("path"),
+        folder_id=folder_id,
+        size=data.get("size"),
+        content_type=data.get("content_type"),
+    )
+    return {
+        "upload": {
+            "id": row.id,
+            "chunk_bytes": _chunk_bytes(),
+            "size": int(row.size or 0),
+            "folder_id": row.folder_id,
+        }
+    }
+
+
+@router.put("/admin/files/uploads/{file_id}/chunks", tags=["admin"], summary="Дописать кусок файла")
+async def api_upload_chunk(file_id: int, request: Request, db: Session = Depends(get_db)):
+    require_admin(request, db)
+    enforce_csrf(request, None)
+    raw = request.query_params.get("seq")
+    if raw is None or not str(raw).isdigit():
+        raise validation_error({"seq": "Укажите номер куска"})
+    row = await append_chunk(db, file_id, int(raw), request)
+    return {"received": int(row.received or 0), "next_seq": int(row.next_seq or 0)}
+
+
+@router.post("/admin/files/uploads/{file_id}/complete", tags=["admin"], summary="Завершить загрузку кусками")
+async def api_upload_complete(file_id: int, request: Request, db: Session = Depends(get_db)):
+    require_admin(request, db)
+    data, _upload = await read_body(request)
+    enforce_csrf(request, data.get("csrf_token"))
+    row = complete_upload(db, file_id)
+    _listed, total = list_files(db, None)
+    return {"file": file_public(row), "total_bytes": total, "quota_bytes": quota_bytes()}
+
+
 @router.get("/admin/files/{file_id}/download", tags=["admin"], summary="Скачать файл администратора")
 def api_file_download(file_id: int, request: Request, db: Session = Depends(get_db)):
     require_admin(request, db)
     row = get_file(db, file_id)
     inline = request.query_params.get("inline") == "1" and file_kind(row.content_type, row.original_name) == "image"
-    return _stream(file_bytes(row), row.original_name, row.content_type or "application/octet-stream", inline=inline)
+    return _stream_file(
+        row.id,
+        int(row.size or 0),
+        row.original_name,
+        row.content_type or "application/octet-stream",
+        inline=inline,
+    )
 
 
 @router.patch("/admin/files/{file_id}", tags=["admin"], summary="Переименовать или переместить файл")
@@ -184,8 +276,8 @@ async def api_folder_delete(folder_id: int, request: Request, db: Session = Depe
 @router.get("/admin/folders/{folder_id}/download", tags=["admin"], summary="Скачать папку архивом zip")
 def api_folder_download(folder_id: int, request: Request, db: Session = Depends(get_db)):
     require_admin(request, db)
-    blob, filename = zip_folder(db, folder_id)
-    return _stream(blob, filename, "application/zip")
+    path, filename = zip_folder(db, folder_id)
+    return _stream_path(path, filename, "application/zip")
 
 
 @router.post("/admin/items/move", tags=["admin"], summary="Переместить несколько файлов и папок")
@@ -204,5 +296,5 @@ async def api_items_download(request: Request, db: Session = Depends(get_db)):
     require_admin(request, db)
     data, _upload = await read_body(request)
     enforce_csrf(request, data.get("csrf_token"))
-    blob, filename = zip_selection(db, _id_list(data.get("file_ids")), _id_list(data.get("folder_ids")))
-    return _stream(blob, filename, "application/zip")
+    path, filename = zip_selection(db, _id_list(data.get("file_ids")), _id_list(data.get("folder_ids")))
+    return _stream_path(path, filename, "application/zip")

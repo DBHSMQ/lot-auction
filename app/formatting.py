@@ -32,6 +32,25 @@ def format_bytes(size: int) -> str:
     return f"{_byte_amount(value / (1024 * 1024 * 1024))} ГБ"
 
 
+def format_bytes_ru(size: int) -> str:
+    """Короткий размер для квоты: 1024 МиБ показывается как «1 ГБ», дробь через запятую."""
+
+    value = max(0, int(size))
+    if value < 1024:
+        return f"{value} Б"
+    chosen_step, chosen_unit = 1024, "КБ"
+    for step, unit in ((1024, "КБ"), (1024**2, "МБ"), (1024**3, "ГБ")):
+        if value < step * 1024 or unit == "ГБ":
+            chosen_step, chosen_unit = step, unit
+            break
+    amount = value / chosen_step
+    if abs(amount - round(amount)) < 0.05:
+        text = str(int(round(amount)))
+    else:
+        text = f"{amount:.1f}".replace(".", ",")
+    return f"{text} {chosen_unit}"
+
+
 def format_dt(value: datetime) -> str:
     return as_utc(value).astimezone(MSK).strftime("%d.%m.%Y %H:%M")
 

@@ -13,8 +13,8 @@ primary_region = "ams"
   ENABLE_TEST_ENDPOINTS = "1"
   UPLOAD_DIR = "/app/data/uploads"
   PROFILE_SAVE_DELAY_MS = "1000"
-  MAX_UPLOAD_MB = "50"
-  MAX_TOTAL_STORAGE_MB = "3500"
+  MAX_UPLOAD_MB = "1024"
+  MAX_TOTAL_STORAGE_MB = "1024"
 
 [http_service]
   internal_port = 8080

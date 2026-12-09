@@ -34,8 +34,8 @@ class Settings(BaseSettings):
     admin_email: str = "admin@test.local"
     admin_password: str = ""
     test_reset_token: str = ""
-    max_upload_mb: int = 50
-    max_total_storage_mb: int = 3500
+    max_upload_mb: int = 1024
+    max_total_storage_mb: int = 1024
 
     @field_validator("database_url", mode="before")
     @classmethod

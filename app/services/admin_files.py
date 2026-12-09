@@ -5,23 +5,25 @@
 """
 
 import hashlib
-import io
 import mimetypes
+import os
+import tempfile
 import zipfile
 from pathlib import Path
 from urllib.parse import quote
 
-from sqlalchemy.orm import Session, defer, undefer
+from sqlalchemy.orm import Session
 
 from app import clock, texts
 from app.config import get_settings
 from app.errors import BusinessError, validation_error
-from app.formatting import format_bytes, format_dt, isoformat
-from app.models import AdminFile, AdminFolder, User
+from app.formatting import format_bytes, format_bytes_ru, format_dt, isoformat
+from app.models import AdminFile, AdminFileChunk, AdminFolder, User
 from app.security import normalize_text
 
 MISSING = object()
 ROOT_NAME = "Мои файлы"
+CHUNK_BYTES = 4 * 1024 * 1024
 
 
 def max_file_bytes() -> int:
@@ -94,7 +96,7 @@ def content_disposition(filename: str, *, inline: bool = False) -> str:
 
 
 def _too_large() -> BusinessError:
-    limit = format_bytes(max_file_bytes())
+    limit = format_bytes_ru(max_file_bytes())
     return BusinessError(413, "file_too_large", f"Файл больше допустимого размера ({limit}).")
 
 
@@ -141,9 +143,9 @@ def get_folder(db: Session, folder_id: int) -> AdminFolder:
     return row
 
 
-def get_file(db: Session, file_id: int) -> AdminFile:
+def get_file(db: Session, file_id: int, *, ready_only: bool = True) -> AdminFile:
     row = db.get(AdminFile, file_id)
-    if row is None:
+    if row is None or (ready_only and not row.ready):
         raise BusinessError(404, "not_found", texts.FILE_NOT_FOUND)
     return row
 
@@ -153,7 +155,7 @@ def _folders(db: Session) -> list[AdminFolder]:
 
 
 def _files_meta(db: Session) -> list[AdminFile]:
-    return db.query(AdminFile).options(defer(AdminFile.data)).all()
+    return db.query(AdminFile).filter(AdminFile.ready.is_(True)).all()
 
 
 def _children_index(folders: list[AdminFolder]) -> dict[int | None, list[AdminFolder]]:
@@ -408,8 +410,13 @@ def move_items(db: Session, file_ids: list[int], folder_ids: list[int], target_i
     return {"ok": True, "files": len(files), "folders": len(folders)}
 
 
+def drop_chunks(db: Session, file_id: int) -> None:
+    db.query(AdminFileChunk).filter(AdminFileChunk.file_id == file_id).delete(synchronize_session=False)
+
+
 def delete_file(db: Session, file_id: int) -> None:
-    row = get_file(db, file_id)
+    row = get_file(db, file_id, ready_only=False)
+    drop_chunks(db, row.id)
     db.delete(row)
     db.commit()
 
@@ -421,6 +428,7 @@ def delete_folder(db: Session, folder_id: int) -> dict:
     files = db.query(AdminFile).filter(AdminFile.folder_id.in_(ids)).all()
     deleted_files = len(files)
     for row in files:
+        drop_chunks(db, row.id)
         db.delete(row)
     doomed = [item for item in folders if item.id in ids]
     doomed.sort(key=lambda item: len(descendant_ids(folders, item.id)))
@@ -515,6 +523,104 @@ def ensure_folder(db: Session, parent_id: int | None, name: str, user: User) -> 
     return folder
 
 
+def _as_bytes(value: object) -> bytes:
+    if value is None:
+        return b""
+    if isinstance(value, memoryview):
+        return value.tobytes()
+    if isinstance(value, (bytes, bytearray)):
+        return bytes(value)
+    return bytes(value)
+
+
+def release_incomplete(db: Session, folder_id: int | None, name: str) -> int:
+    row = (
+        db.query(AdminFile)
+        .filter(
+            AdminFile.original_name == name,
+            _same_parent(AdminFile.folder_id, folder_id),
+            AdminFile.ready.is_(False),
+        )
+        .one_or_none()
+    )
+    if row is None:
+        return 0
+    freed = int(row.size or 0)
+    drop_chunks(db, row.id)
+    db.delete(row)
+    db.flush()
+    return freed
+
+
+def iter_file_chunks(db: Session, file_id: int):
+    seq = 0
+    while True:
+        chunk = (
+            db.query(AdminFileChunk)
+            .filter(AdminFileChunk.file_id == file_id, AdminFileChunk.seq == seq)
+            .one_or_none()
+        )
+        if chunk is None:
+            return
+        piece = _as_bytes(chunk.data)
+        db.expunge(chunk)
+        yield piece
+        seq += 1
+
+
+def write_stream(db: Session, user: User, parent: int | None, name: str, ctype: str, stream, size: int) -> AdminFile:
+    row = AdminFile(
+        original_name=name,
+        content_type=ctype,
+        size=size,
+        sha256="",
+        uploaded_at=clock.now(),
+        uploaded_by=user.id,
+        folder_id=parent,
+        ready=True,
+        received=size,
+        next_seq=0,
+    )
+    db.add(row)
+    db.flush()
+    digest = hashlib.sha256()
+    seq = 0
+    while True:
+        piece = _as_bytes(stream.read(CHUNK_BYTES))
+        if not piece:
+            break
+        digest.update(piece)
+        chunk = AdminFileChunk(file_id=row.id, seq=seq, data=piece)
+        db.add(chunk)
+        db.flush()
+        db.expunge(chunk)
+        seq += 1
+        del piece
+    row.sha256 = digest.hexdigest()
+    row.next_seq = seq
+    return row
+
+
+async def _spool_upload(upload, limit: int):
+    spool = tempfile.SpooledTemporaryFile(max_size=CHUNK_BYTES)
+    total = 0
+    try:
+        while True:
+            piece = _as_bytes(await upload.read(CHUNK_BYTES))
+            if not piece:
+                break
+            total += len(piece)
+            if total > limit:
+                raise _too_large()
+            spool.write(piece)
+            del piece
+    except Exception:
+        spool.close()
+        raise
+    spool.seek(0)
+    return spool, total
+
+
 async def store_uploads(
     db: Session,
     user: User,
@@ -525,80 +631,167 @@ async def store_uploads(
     if folder_id is not None:
         get_folder(db, folder_id)
     limit = max_file_bytes()
-    prepared: list[tuple[str, str, bytes]] = []
-    running = used_bytes(db)
-    ceiling = quota_bytes()
     usable = []
     for upload in uploads:
         filename = getattr(upload, "filename", None)
         if not filename:
             continue
-        reader = getattr(upload, "read", None)
-        if reader is None:
+        if getattr(upload, "read", None) is None:
             continue
         usable.append(upload)
     path_values = list(paths or [])
-    for index, upload in enumerate(usable):
-        filename = str(getattr(upload, "filename", "") or "")
-        data = await upload.read(limit + 1)
-        if data is None:
-            data = b""
-        if not isinstance(data, (bytes, bytearray)):
-            data = bytes(data)
-        data = bytes(data)
-        if len(data) > limit:
-            raise _too_large()
-        if running + len(data) > ceiling:
-            raise _over_quota(running)
-        if paths is None:
-            relative = clean_filename(filename)
-        elif index < len(path_values) and str(path_values[index]).strip():
-            relative = str(path_values[index])
-        else:
-            relative = clean_filename(filename)
-        prepared.append((relative, content_type_for(upload, Path(relative).name), data))
-        running += len(data)
-    if not prepared:
-        raise validation_error({"files": texts.FILE_REQUIRED})
-    rows: list[AdminFile] = []
-    seen: set[tuple[int | None, str]] = set()
+    staged: list[dict] = []
     try:
-        moment = clock.now()
-        for relative, ctype, data in prepared:
-            segments = split_relative(relative)
-            parent = folder_id
-            for segment in segments[:-1]:
-                parent = ensure_folder(db, parent, segment, user).id
-            name = segments[-1]
-            if (parent, name) in seen or file_name_taken(db, parent, name):
-                raise _name_taken("file")
-            seen.add((parent, name))
-            row = AdminFile(
-                original_name=name,
-                content_type=ctype,
-                size=len(data),
-                sha256=hashlib.sha256(data).hexdigest(),
-                uploaded_at=moment,
-                uploaded_by=user.id,
-                folder_id=parent,
-                data=data,
+        for index, upload in enumerate(usable):
+            filename = str(getattr(upload, "filename", "") or "")
+            spool, total = await _spool_upload(upload, limit)
+            if paths is None:
+                relative = clean_filename(filename)
+            elif index < len(path_values) and str(path_values[index]).strip():
+                relative = str(path_values[index])
+            else:
+                relative = clean_filename(filename)
+            staged.append(
+                {
+                    "spool": spool,
+                    "size": total,
+                    "relative": relative,
+                    "type": content_type_for(upload, Path(relative).name),
+                }
             )
-            db.add(row)
-            rows.append(row)
+        if not staged:
+            raise validation_error({"files": texts.FILE_REQUIRED})
+        ceiling = quota_bytes()
+        rows: list[AdminFile] = []
+        seen: set[tuple[int | None, str]] = set()
+        try:
+            running = used_bytes(db)
+            for item in staged:
+                segments = split_relative(item["relative"])
+                parent = folder_id
+                for segment in segments[:-1]:
+                    parent = ensure_folder(db, parent, segment, user).id
+                name = segments[-1]
+                running -= release_incomplete(db, parent, name)
+                if (parent, name) in seen or file_name_taken(db, parent, name):
+                    raise _name_taken("file")
+                if running + item["size"] > ceiling:
+                    raise _over_quota(running)
+                seen.add((parent, name))
+                rows.append(write_stream(db, user, parent, name, item["type"], item["spool"], item["size"]))
+                running += item["size"]
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        for row in rows:
+            db.refresh(row)
+        return rows
+    finally:
+        for item in staged:
+            item["spool"].close()
+
+
+def begin_upload(
+    db: Session,
+    user: User,
+    *,
+    name: object,
+    path: object,
+    folder_id: int | None,
+    size: object,
+    content_type: object,
+) -> AdminFile:
+    if isinstance(size, bool) or not isinstance(size, int) or size < 0:
+        raise validation_error({"size": "Укажите размер файла"})
+    if size > max_file_bytes():
+        raise _too_large()
+    if folder_id is not None:
+        get_folder(db, folder_id)
+    relative = path if isinstance(path, str) and path.strip() else name
+    segments = split_relative(relative)
+    parent = folder_id
+    try:
+        for segment in segments[:-1]:
+            parent = ensure_folder(db, parent, segment, user).id
+        final_name = segments[-1]
+        release_incomplete(db, parent, final_name)
+        if file_name_taken(db, parent, final_name):
+            raise _name_taken("file")
+        used = used_bytes(db)
+        if used + size > quota_bytes():
+            raise _over_quota(used)
+        raw_type = content_type if isinstance(content_type, str) else ""
+        row = AdminFile(
+            original_name=final_name,
+            content_type=content_type_for(type("Upload", (), {"content_type": raw_type})(), final_name),
+            size=size,
+            sha256="",
+            uploaded_at=clock.now(),
+            uploaded_by=user.id,
+            folder_id=parent,
+            ready=False,
+            received=0,
+            next_seq=0,
+        )
+        db.add(row)
         db.commit()
     except Exception:
         db.rollback()
         raise
-    for row in rows:
-        db.refresh(row)
-    return rows
+    db.refresh(row)
+    return row
 
 
-def file_bytes(row: AdminFile) -> bytes:
-    blob = row.data
-    if isinstance(blob, (bytes, bytearray)):
-        return bytes(blob)
-    return bytes(blob or b"")
+async def read_capped(request, limit: int) -> bytes:
+    total = 0
+    parts: list[bytes] = []
+    async for block in request.stream():
+        piece = _as_bytes(block)
+        total += len(piece)
+        if total > limit:
+            raise _too_large()
+        parts.append(piece)
+    return b"".join(parts)
+
+
+async def append_chunk(db: Session, file_id: int, seq: int, request) -> AdminFile:
+    row = get_file(db, file_id, ready_only=False)
+    if row.ready:
+        raise BusinessError(409, "upload_closed", "Загрузка уже завершена")
+    if seq != int(row.next_seq or 0):
+        raise BusinessError(409, "chunk_order", "Кусок файла пришёл не по порядку")
+    blob = await read_capped(request, CHUNK_BYTES)
+    if not blob:
+        raise validation_error({"chunk": "Пустой кусок"})
+    if int(row.received or 0) + len(blob) > int(row.size or 0):
+        raise _too_large()
+    chunk = AdminFileChunk(file_id=row.id, seq=seq, data=blob)
+    db.add(chunk)
+    db.flush()
+    db.expunge(chunk)
+    row.received = int(row.received or 0) + len(blob)
+    row.next_seq = seq + 1
+    db.commit()
+    db.refresh(row)
+    del blob
+    return row
+
+
+def complete_upload(db: Session, file_id: int) -> AdminFile:
+    row = get_file(db, file_id, ready_only=False)
+    if row.ready:
+        return row
+    if int(row.received or 0) != int(row.size or 0):
+        raise BusinessError(400, "incomplete", "Файл загружен не полностью")
+    digest = hashlib.sha256()
+    for piece in iter_file_chunks(db, row.id):
+        digest.update(piece)
+    row.sha256 = digest.hexdigest()
+    row.ready = True
+    db.commit()
+    db.refresh(row)
+    return row
 
 
 def _zip_info(name: str, directory: bool = False) -> zipfile.ZipInfo:
@@ -610,6 +803,13 @@ def _zip_info(name: str, directory: bool = False) -> zipfile.ZipInfo:
         info.external_attr = 0o40755 << 16
         info.compress_type = zipfile.ZIP_STORED
     return info
+
+
+def _write_member(db: Session, archive: zipfile.ZipFile, row: AdminFile, arcname: str) -> None:
+    info = _zip_info(arcname)
+    with archive.open(info, "w") as dest:
+        for piece in iter_file_chunks(db, row.id):
+            dest.write(piece)
 
 
 def _add_folder_zip(db: Session, archive: zipfile.ZipFile, folder: AdminFolder, prefix: str) -> None:
@@ -624,33 +824,47 @@ def _add_folder_zip(db: Session, archive: zipfile.ZipFile, folder: AdminFolder, 
         _add_folder_zip(db, archive, child, prefix + "/" + child.name)
     files = (
         db.query(AdminFile)
-        .options(undefer(AdminFile.data))
-        .filter(AdminFile.folder_id == folder.id)
+        .filter(AdminFile.folder_id == folder.id, AdminFile.ready.is_(True))
         .order_by(AdminFile.original_name.asc(), AdminFile.id.asc())
         .all()
     )
     for row in files:
-        archive.writestr(_zip_info(prefix + "/" + row.original_name), file_bytes(row))
+        _write_member(db, archive, row, prefix + "/" + row.original_name)
 
 
-def zip_folder(db: Session, folder_id: int) -> tuple[bytes, str]:
+def _zip_path() -> str:
+    handle = tempfile.NamedTemporaryFile(prefix="lot-zip-", suffix=".zip", delete=False)
+    path = handle.name
+    handle.close()
+    return path
+
+
+def zip_folder(db: Session, folder_id: int) -> tuple[str, str]:
     folder = get_folder(db, folder_id)
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as archive:
-        _add_folder_zip(db, archive, folder, folder.name)
+    path = _zip_path()
+    try:
+        with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as archive:
+            _add_folder_zip(db, archive, folder, folder.name)
+    except Exception:
+        os.unlink(path)
+        raise
     filename = folder.name if folder.name.lower().endswith(".zip") else folder.name + ".zip"
-    return buffer.getvalue(), filename
+    return path, filename
 
 
-def zip_selection(db: Session, file_ids: list[int], folder_ids: list[int]) -> tuple[bytes, str]:
+def zip_selection(db: Session, file_ids: list[int], folder_ids: list[int]) -> tuple[str, str]:
     if not file_ids and not folder_ids:
         raise validation_error({"items": "Выберите файлы или папки"})
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as archive:
-        for folder_id in folder_ids:
-            folder = get_folder(db, folder_id)
-            _add_folder_zip(db, archive, folder, folder.name)
-        for file_id in file_ids:
-            row = get_file(db, file_id)
-            archive.writestr(_zip_info(row.original_name), file_bytes(row))
-    return buffer.getvalue(), "files.zip"
+    path = _zip_path()
+    try:
+        with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as archive:
+            for folder_id in folder_ids:
+                folder = get_folder(db, folder_id)
+                _add_folder_zip(db, archive, folder, folder.name)
+            for file_id in file_ids:
+                row = get_file(db, file_id)
+                _write_member(db, archive, row, row.original_name)
+    except Exception:
+        os.unlink(path)
+        raise
+    return path, "files.zip"

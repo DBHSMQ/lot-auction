@@ -151,9 +151,10 @@ def test_files_access_upload_download_quota(client, monkeypatch):
         "empty-state",
     ):
         assert f'data-testid="{testid}"' in page.text
-    assert 'data-quota="3670016000"' in page.text
-    assert "3,4 ГБ" in page.text
-    assert "Занято 0 Б из 3,4 ГБ" in page.text
+    assert 'data-quota="1073741824"' in page.text
+    assert "1 ГБ" in page.text
+    assert "Занято 0 Б из 1 ГБ" in page.text
+    assert "Один файл до 1 ГБ" in page.text
     assert 'href="/admin/files"' in page.text
     assert "Загрузятся в «Мои файлы»" in page.text
 
@@ -184,7 +185,7 @@ def test_files_access_upload_download_quota(client, monkeypatch):
     found = client.get("/api/admin/files", params={"q": "Смета"})
     assert [row["id"] for row in found.json()["items"]] == [saved["id"]]
     assert found.json()["total_bytes"] == len(payload) + 3
-    assert found.json()["quota_bytes"] == 3500 * 1024 * 1024
+    assert found.json()["quota_bytes"] == 1024 * 1024 * 1024
 
     removed = client.delete(f"/api/admin/files/{saved['id']}", headers=headers)
     assert removed.status_code == 200
@@ -365,3 +366,194 @@ def test_folders_nest_move_zip_and_reset(client, monkeypatch):
     survived = client.get("/api/admin/folders/root/children").json()
     assert any(row["id"] == kept_folder for row in survived["folders"])
     assert client.get(f"/api/admin/files/{kept_file}/download").content == b"hello"
+
+
+def test_files_script_does_not_reload_the_page():
+    script = (Path(__file__).resolve().parents[1] / "static" / "js" / "files.js").read_text(encoding="utf-8")
+    assert "location.reload" not in script
+    assert "history.pushState" in script
+    assert "beforeunload" in script
+    assert "refreshAfterUpload" in script
+
+
+def test_chunks_round_trip_limits_and_delete(client, db, monkeypatch):
+    from app.models import AdminFileChunk
+    from app.services.admin_files import CHUNK_BYTES
+
+    monkeypatch.setattr("app.services.admin_files.CHUNK_BYTES", 8)
+    _reset(client)
+    _login(client)
+    headers = auth_headers(client)
+    payload = b"0123456789abcdefXYZ"
+    posted = client.post(
+        "/api/admin/files",
+        headers=headers,
+        files={"files": ("части.bin", payload, "application/octet-stream")},
+    )
+    assert posted.status_code == 200, posted.text
+    saved_id = posted.json()["items"][0]["id"]
+    downloaded = client.get(f"/api/admin/files/{saved_id}/download")
+    assert downloaded.content == payload
+    assert downloaded.headers["content-length"] == str(len(payload))
+    db.expire_all()
+    stored = (
+        db.query(AdminFileChunk)
+        .filter(AdminFileChunk.file_id == saved_id)
+        .order_by(AdminFileChunk.seq.asc())
+        .all()
+    )
+    assert [len(bytes(row.data)) for row in stored] == [8, 8, 3]
+    assert b"".join(bytes(row.data) for row in stored) == payload
+
+    folder_id = client.post("/api/admin/folders", headers=headers, json={"name": "Архив"}).json()["folder"]["id"]
+    body = "Привет".encode() + bytes(range(10))
+    started = client.post(
+        "/api/admin/files/uploads",
+        headers=headers,
+        json={
+            "name": "кусок.bin",
+            "path": "кусок.bin",
+            "folder_id": folder_id,
+            "size": len(body),
+            "content_type": "application/octet-stream",
+        },
+    )
+    assert started.status_code == 200, started.text
+    upload = started.json()["upload"]
+    assert upload["chunk_bytes"] == 8
+    assert upload["folder_id"] == folder_id
+    hidden = client.get("/api/admin/files").json()["items"]
+    assert all(row["id"] != upload["id"] for row in hidden)
+    step = upload["chunk_bytes"]
+    early = client.put(
+        f"/api/admin/files/uploads/{upload['id']}/chunks",
+        params={"seq": 1},
+        headers={**headers, "Content-Type": "application/octet-stream"},
+        content=body[:step],
+    )
+    assert early.status_code == 409
+    assert early.json()["code"] == "chunk_order"
+    for seq, offset in enumerate(range(0, len(body), step)):
+        part = client.put(
+            f"/api/admin/files/uploads/{upload['id']}/chunks",
+            params={"seq": seq},
+            headers={**headers, "Content-Type": "application/octet-stream"},
+            content=body[offset : offset + step],
+        )
+        assert part.status_code == 200, part.text
+    finished = client.post(f"/api/admin/files/uploads/{upload['id']}/complete", headers=headers, json={})
+    assert finished.status_code == 200, finished.text
+    saved = finished.json()["file"]
+    assert saved["folder_id"] == folder_id
+    fetched = client.get(saved["download_url"])
+    assert fetched.content == body
+    disposition = fetched.headers["content-disposition"]
+    assert quote("кусок.bin", safe="") in disposition
+    assert "кусок.bin" not in disposition
+
+    duplicate = client.post(
+        "/api/admin/files/uploads",
+        headers=headers,
+        json={"name": "кусок.bin", "folder_id": folder_id, "size": 4},
+    )
+    assert duplicate.status_code == 409
+    assert duplicate.json()["code"] == "name_taken"
+
+    monkeypatch.setenv("MAX_UPLOAD_MB", "1")
+    get_settings.cache_clear()
+    too_big = client.post(
+        "/api/admin/files/uploads",
+        headers=headers,
+        json={"name": "большой.bin", "size": 1024 * 1024 + 1},
+    )
+    assert too_big.status_code == 413
+    assert "больше допустимого" in too_big.json()["detail"]
+    monkeypatch.setenv("MAX_UPLOAD_MB", "1024")
+    get_settings.cache_clear()
+
+    overflow = client.post(
+        "/api/admin/files/uploads",
+        headers=headers,
+        json={"name": "ещё.bin", "size": 8},
+    )
+    assert overflow.status_code == 200, overflow.text
+    overflow_id = overflow.json()["upload"]["id"]
+    rejected = client.put(
+        f"/api/admin/files/uploads/{overflow_id}/chunks",
+        params={"seq": 0},
+        headers={**headers, "Content-Type": "application/octet-stream"},
+        content=b"123456789",
+    )
+    assert rejected.status_code == 413
+    db.expire_all()
+    assert db.query(AdminFileChunk).filter(AdminFileChunk.file_id == overflow_id).count() == 0
+    removed = client.delete(f"/api/admin/files/{overflow_id}", headers=headers)
+    assert removed.status_code == 200, removed.text
+    removed_file = client.delete(f"/api/admin/files/{saved_id}", headers=headers)
+    assert removed_file.status_code == 200, removed_file.text
+    db.expire_all()
+    assert db.query(AdminFileChunk).filter(AdminFileChunk.file_id == saved_id).count() == 0
+    assert CHUNK_BYTES == 4 * 1024 * 1024
+
+
+def test_migration_splits_existing_blobs(tmp_path):
+    import hashlib
+    import os
+    import subprocess
+    import sys
+
+    from sqlalchemy import create_engine, inspect, text
+
+    url = f"sqlite:///{tmp_path / 'chunks.db'}"
+    env = os.environ.copy()
+    env["DATABASE_URL"] = url
+    root = Path(__file__).resolve().parents[1]
+    chunk = 4 * 1024 * 1024
+
+    def migrate(revision: str) -> None:
+        completed = subprocess.run(
+            [sys.executable, "-m", "alembic", "upgrade", revision],
+            cwd=str(root),
+            env=env,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        assert completed.returncode == 0, completed.stderr
+
+    migrate("0006_admin_folders")
+    big = bytes(index % 251 for index in range(chunk + 3))
+    small = "Привет".encode() + bytes(range(256))
+    empty = b""
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        for name, blob in (("big.bin", big), ("small.txt", small), ("empty.bin", empty)):
+            conn.execute(
+                text(
+                    "INSERT INTO admin_files (original_name, content_type, size, sha256, uploaded_at, data) "
+                    "VALUES (:name, 'application/octet-stream', :size, :sha, '2026-01-01 00:00:00', :data)"
+                ),
+                {"name": name, "size": len(blob), "sha": hashlib.sha256(blob).hexdigest(), "data": blob},
+            )
+    migrate("head")
+    columns = {column["name"] for column in inspect(engine).get_columns("admin_files")}
+    assert "data" not in columns
+    assert "ready" in columns
+    expected = {"big.bin": big, "small.txt": small, "empty.bin": empty}
+    with engine.connect() as conn:
+        rows = conn.execute(text("SELECT id, original_name, sha256, size FROM admin_files ORDER BY id")).all()
+        assert [row[1] for row in rows] == ["big.bin", "small.txt", "empty.bin"]
+        for row in rows:
+            parts = conn.execute(
+                text("SELECT seq, data FROM admin_file_chunks WHERE file_id = :id ORDER BY seq"),
+                {"id": row[0]},
+            ).all()
+            assert [part[0] for part in parts] == list(range(len(parts)))
+            joined = b"".join(bytes(part[1]) for part in parts)
+            assert joined == expected[row[1]]
+            assert len(joined) == row[3]
+            if row[1] == "big.bin":
+                assert [len(bytes(part[1])) for part in parts] == [chunk, 3]
+                assert row[2] == hashlib.sha256(big).hexdigest()
+            if row[1] == "empty.bin":
+                assert parts == []
