@@ -28,7 +28,7 @@ def test_health_and_rules(client):
     assert 'data-testid="nav-post-menu"' in home.text
     assert 'data-testid="nav-login"' in home.text
     assert 'data-testid="nav-user-menu"' not in home.text
-    assert 'src="/static/logo.png"' in home.text
+    assert 'src="/static/logo.svg"' in home.text
     assert 'alt="Лот"' in home.text
     assert 'href="/static/favicon.ico"' in home.text
     assert 'href="/static/favicon-32.png"' in home.text
@@ -36,7 +36,7 @@ def test_health_and_rules(client):
     root_icon = client.get("/favicon.ico")
     assert root_icon.status_code == 200
     assert root_icon.content[:4] == b"\x00\x00\x01\x00" or len(root_icon.content) > 100
-    for path in ("/static/logo.png", "/static/favicon.ico", "/static/favicon-32.png", "/static/apple-touch-icon.png", "/static/og-image.png"):
+    for path in ("/static/logo.svg", "/static/favicon.ico", "/static/favicon-32.png", "/static/apple-touch-icon.png", "/static/og-image.png"):
         asset = client.get(path)
         assert asset.status_code == 200, path
         assert len(asset.content) > 100

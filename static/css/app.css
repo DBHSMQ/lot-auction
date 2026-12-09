@@ -50,8 +50,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   background: transparent;
   padding: 0.2rem 0 0.4rem;
 }
-.logo { display: flex; align-items: center; flex: 0 0 auto; line-height: 0; }
-.logo img { height: 44px; width: auto; }
+.logo { display: flex; align-items: center; flex: 0 0 auto; line-height: 0; background: none; padding: 0; box-shadow: none; }
+.logo img { height: 44px; width: auto; background: none; padding: 0; box-shadow: none; }
 .nav {
   display: flex;
   flex: 1;
@@ -780,7 +780,8 @@ body[data-page="admin-files"] main { width: min(1440px, calc(100% - 1.5rem)); }
 .drop-zone.is-over { border-color: var(--gold); background: #fffaf0; }
 .drop-zone.is-large { padding: 2rem 1rem 1.4rem; }
 .drop-zone .empty-state { background: transparent; box-shadow: none; padding: 0 0 0.4rem; }
-.drop-zone .file-icon svg { width: 2rem; height: 2rem; }
+.drop-zone .file-icon { width: 2.25rem; height: 2.25rem; }
+.drop-zone .file-icon svg { width: 2.25rem; height: 2.25rem; }
 .upload-panel {
   position: fixed;
   right: 1rem;
